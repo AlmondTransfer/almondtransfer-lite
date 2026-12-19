@@ -1,0 +1,114 @@
+// Sizes, times and error sentences, in plain words.
+
+const KiB = 1024;
+const MiB = KiB * 1024;
+const GiB = MiB * 1024;
+
+/** Sizes count in binary units and are shown as KB, MB and GB, as the limits are (DECISIONS D25). */
+export function size(bytes: number): string {
+  if (bytes < KiB) return `${String(bytes)} bytes`;
+  if (bytes < MiB) return `${String(Math.max(1, Math.round(bytes / KiB)))} KB`;
+  if (bytes < GiB) return `${trim(bytes / MiB, bytes < 10 * MiB ? 1 : 0)} MB`;
+  return `${trim(bytes / GiB, 2)} GB`;
+}
+
+const trim = (value: number, digits: number) =>
+  String(Number(value.toFixed(digits)));
+
+export const plural = (count: number, one: string, many = `${one}s`) =>
+  `${String(count)} ${count === 1 ? one : many}`;
+
+/** A time left: "2 days, 5 hours", "5 hours", "12 minutes", "less than a minute". */
+export function timeLeft(milliseconds: number): string {
+  const minutes = Math.floor(milliseconds / 60_000);
+  if (minutes < 1) return "less than a minute";
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0)
+    return hours > 0
+      ? `${plural(days, "day")}, ${plural(hours, "hour")}`
+      : plural(days, "day");
+  if (hours > 0) return plural(hours, "hour");
+  return plural(minutes, "minute");
+}
+
+/** When something happened: "today at 10:42", "yesterday at 16:05", "Tuesday at 16:10", "3 Dec at 9:00". */
+export function when(at: number, now = Date.now()): string {
+  const time = new Intl.DateTimeFormat(undefined, {
+    timeStyle: "short",
+  }).format(at);
+  const day = (t: number) => {
+    const d = new Date(t);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const days = Math.round((day(now) - day(at)) / 86_400_000);
+  if (days === 0) return `today at ${time}`;
+  if (days === 1) return `yesterday at ${time}`;
+  const date =
+    days < 7
+      ? new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(at)
+      : new Intl.DateTimeFormat(undefined, {
+          day: "numeric",
+          month: "short",
+        }).format(at);
+  return `${date} at ${time}`;
+}
+
+/** The sentence for a failure code from the client or the API: what happened and what to do. */
+export function problem(code: string): string {
+  switch (code) {
+    case "network":
+    case "storage-unavailable":
+    case "server-error":
+      return "The site can't be reached right now. Check your connection and try again.";
+    case "not-found":
+      return "This link doesn't work any more. Ask for a new one.";
+    case "expired":
+      return "This request has ended. Ask for a new link.";
+    case "closed":
+      return "This request isn't taking files any more.";
+    case "too-many-files":
+      return "This request can't take that many files.";
+    case "too-large":
+      return "This request can't take that much. Choose less.";
+    case "link-mismatch":
+    case "unknown-format":
+      return "This link doesn't match its request, so nothing was sent. Ask for a new link.";
+    case "too-many-tries":
+      return "Too many tries from your connection. Please wait a minute and try again.";
+    case "too-many-today":
+      return "You've asked for files many times today. Please try again tomorrow.";
+    case "busy":
+      return "Almond Transfer Lite is busy right now. Please try again later.";
+    case "too-many-reports":
+      return "This request has been reported many times already. Thank you.";
+    case "bad-link":
+      return "This link is incomplete. Ask for the whole link.";
+    case "bad-name":
+      return "A file or folder name can't be used. Rename it and try again.";
+    case "no-downloads-left":
+      return "There are no downloads left for these files.";
+    case "forbidden":
+      return "This inbox link doesn't work. Check that you have the whole link.";
+    case "no-space":
+      return "There isn't enough free space in this browser to save that. Try a computer with more space.";
+    case "update-browser":
+      return "This browser can't save files. Update it, or use another browser or a computer.";
+    case "cannot-save":
+      return "This browser can't save files here. Try another browser, or a normal (not private) window.";
+    case "human-check-failed":
+      return "We couldn't check that you're a person. Reload the page and try again.";
+    case "human-check-unavailable":
+      return "The check that you're a person isn't working right now. Please try again in a few minutes.";
+    case "check-failed":
+      return "A file failed its check and was not saved. Nothing from it was kept.";
+    case "download-failed":
+      return "The download stopped, and what was saved so far was removed. Try again.";
+    case "cancelled":
+      return "";
+    case "stopped":
+      return "Stopped.";
+    default:
+      return "Something went wrong. Try again.";
+  }
+}

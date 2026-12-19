@@ -1,0 +1,67 @@
+// The app on Cloudflare Workers (packages/server/src/worker.ts). This file holds no instance's own
+// values: the database id below is a placeholder, and the S3 settings, the hostname and the account
+// come from the instance's file outside this repository when it is deployed (ARCHITECTURE.md, "Hosted
+// infrastructure"). The tests run it as it is, with a local database.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "almondtransfer-lite",
+  "main": "packages/server/src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // The pages are served as they are; only the API and the app's page addresses run code.
+  "assets": {
+    "directory": "packages/web/dist",
+    "binding": "ASSETS",
+    // The app's own pages (packages/server/src/pages.ts) are answered with index.html by the Worker.
+    // An address with no file would reach the Worker anyway: this list says so plainly.
+    "run_worker_first": [
+      "/api/*",
+      "/r/*",
+      "/o/*",
+      "/how",
+      "/faq",
+      "/report",
+      "/terms",
+      "/privacy",
+    ],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "almondtransfer-lite",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "packages/server/migrations",
+    },
+  ],
+  "vars": { "S3_REGION": "auto" },
+  // Per-visitor limits a minute (packages/server/src/rate.ts): the same numbers as the plan's rates,
+  // which a test checks. Counted by Cloudflare per location, approximately.
+  "ratelimits": [
+    {
+      "name": "RATE_API",
+      "namespace_id": "71001",
+      "simple": { "limit": 600, "period": 60 },
+    },
+    {
+      "name": "RATE_ASK",
+      "namespace_id": "71002",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    {
+      "name": "RATE_FILE",
+      "namespace_id": "71003",
+      "simple": { "limit": 120, "period": 60 },
+    },
+    {
+      "name": "RATE_REPORT",
+      "namespace_id": "71004",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
+  // The sweep (packages/server/src/sweep.ts), every minute, UTC.
+  "triggers": { "crons": ["* * * * *"] },
+  // Only the instance's own hostname: no workers.dev or preview addresses.
+  "workers_dev": false,
+  "preview_urls": false,
+  // No request logs are kept by Cloudflare for this Worker (ARCHITECTURE.md, "Logging").
+  "observability": { "enabled": false },
+}

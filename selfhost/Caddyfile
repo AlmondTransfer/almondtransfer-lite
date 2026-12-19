@@ -1,0 +1,26 @@
+# HTTPS for the Docker image (docs/SELF-HOSTING.md). Caddy gets and renews the certificates itself.
+# APP_SITE is the app's address; FILES_SITE the bucket's, a separate origin, so nothing served from the
+# bucket can ever run beside the keys the app keeps in the browser (CLAUDE.md, L5). selfhost/start.ts
+# checks both before Caddy reads them.
+{
+	admin off
+	# Caddy's own authority, used only for localhost, is not added to the container's trust store.
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$APP_SITE} {
+	reverse_proxy 127.0.0.1:8080
+}
+
+{$FILES_SITE} {
+	# Nothing from the bucket is a page: files are ciphertext, fetched by the app's script.
+	header {
+		Content-Security-Policy "default-src 'none'; sandbox"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	reverse_proxy 127.0.0.1:3900
+}

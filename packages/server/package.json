@@ -1,0 +1,13 @@
+{
+  "name": "@almondtransfer-lite/server",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@almondtransfer-lite/crypto": "workspace:*",
+    "aws4fetch": "1.0.20"
+  }
+}

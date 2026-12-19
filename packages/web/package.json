@@ -1,0 +1,14 @@
+{
+  "name": "@almondtransfer-lite/web",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@almondtransfer-lite/client": "workspace:*",
+    "@almondtransfer-lite/crypto": "workspace:*",
+    "@almondtransfer-lite/server": "workspace:*"
+  }
+}

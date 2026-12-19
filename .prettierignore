@@ -1,0 +1,8 @@
+# Hand-wrapped prose and generated files.
+*.md
+pnpm-lock.yaml
+LICENSE
+packages/web/test/vectors/qr.json
+# The page templates: the browser hashes their inline elements' contents exactly as written (D49).
+packages/web/index.html
+packages/web/check.html

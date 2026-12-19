@@ -1,0 +1,38 @@
+{
+  "name": "almondtransfer-lite",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": ">=26.7.0 <27"
+  },
+  "scripts": {
+    "gate": "pnpm lint && pnpm typecheck && pnpm build && pnpm test:unit && pnpm test:browser && pnpm test:large:quick",
+    "gate:full": "pnpm lint && pnpm typecheck && pnpm build && pnpm test:unit && pnpm test:browser && pnpm test:large",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc",
+    "test:unit": "node scripts/fetch-age.ts && node scripts/test-unit.ts",
+    "build": "pnpm --recursive build",
+    "test:browser": "node scripts/test-browser.ts --project=chromium --project=firefox --project=webkit",
+    "test:large": "node scripts/test-browser.ts --project=large-* --workers=1",
+    "test:large:quick": "LARGE_GIB=1 node scripts/test-browser.ts --project=large-* --workers=1",
+    "test:deployed": "playwright test --config playwright.deployed.config.ts --project=chromium --project=firefox --project=webkit",
+    "test:compose": "node scripts/test-compose.ts",
+    "test:deployed:large": "playwright test --config playwright.deployed.config.ts --project=large-chromium --workers=1",
+    "test:deployed:limits": "playwright test --config playwright.deployed.config.ts --project=limits --workers=1",
+    "test:deployed:expiry": "playwright test --config playwright.deployed.config.ts --project=expiry"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "wrangler": "4.172.1"
+  }
+}

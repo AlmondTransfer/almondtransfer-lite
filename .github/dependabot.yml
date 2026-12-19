@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+    ignore:
+      # typescript-eslint 8.76 supports TypeScript below 6.1 (D18). Remove once it supports 7.
+      - dependency-name: typescript
+        versions: [">=6.1"]
+      # Test-only copies of the libraries typage's hybrid runs on (D22, D23): they move with age-encryption
+      # and the override in pnpm-workspace.yaml, never on their own.
+      - dependency-name: "@noble/post-quantum"
+      - dependency-name: "@noble/curves"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

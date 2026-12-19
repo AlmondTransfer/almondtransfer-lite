@@ -1,0 +1,24 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+# Pages: asked for again each time, and never changed on the way (no analytics or other scripts added).
+/
+  Cache-Control: no-cache, no-transform
+/how
+  Cache-Control: no-cache, no-transform
+/faq
+  Cache-Control: no-cache, no-transform
+/report
+  Cache-Control: no-cache, no-transform
+/terms
+  Cache-Control: no-cache, no-transform
+/privacy
+  Cache-Control: no-cache, no-transform
+/r/*
+  Cache-Control: no-cache, no-transform
+/o/*
+  Cache-Control: no-cache, no-transform

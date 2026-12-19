@@ -1,0 +1,9 @@
+# gitleaks: the default rules, plus one exception. These three files hold published known-answer test
+# vectors and keys derived from fixed, public test secrets and passwords written in their generators: not
+# secrets, and they must stay byte for byte as generated. The exception names the files, not the folder.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public known-answer test vectors"
+paths = ['''^packages/crypto/test/vectors/(rfc|derivations|password)\.json$''']

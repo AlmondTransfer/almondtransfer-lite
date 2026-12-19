@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+engineStrict: true
+# No dependency runs install scripts. esbuild's and workerd's only check or fetch their platform binary,
+# which pnpm installs anyway, and which works without them.
+allowBuilds:
+  esbuild: false
+  workerd: false
+# typage 0.3.1 asks for @noble/post-quantum 0.5.x, whose ML-KEM encapsulation-key check cannot fail;
+# 0.6.1 fixes it and passes every crypto test (DECISIONS D23). Remove once typage requires 0.6.1 or later.
+overrides:
+  "@noble/post-quantum": 0.6.1

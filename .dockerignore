@@ -1,0 +1,18 @@
+# Only what the image needs: never local settings, secrets or build output.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages/*/package.json
+!packages/*/src/
+!packages/server/migrations/
+!packages/web/build.ts
+!packages/web/index.html
+!packages/web/app.css
+!packages/web/favicon.svg
+!packages/web/_headers
+!packages/web/fonts/
+!selfhost/*.ts
+!selfhost/Caddyfile
+!selfhost/Caddyfile.app
+!selfhost/garage.toml
