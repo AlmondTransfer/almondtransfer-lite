@@ -1,0 +1,86 @@
+# Threat model
+
+## Assets
+
+1. File contents and file names.
+2. The requester's private key.
+3. The fact that a given person sent files to a given requester. **Only partly protected — see Limits.**
+4. The service itself: abuse, cost and reputation.
+
+## Adversaries
+
+| adversary | can | must not be able to |
+|---|---|---|
+| Our server, or someone who breaches it | read the database; see sizes, counts, timing, IP addresses; serve altered JavaScript | read contents or names from stored data; find any private key or private-link secret in it; add a file the requester accepts |
+| Storage provider | read ciphertext objects | read contents or names |
+| Network observer | see TLS metadata | read anything; tamper undetected |
+| Holder of the request link | send files; see the request's name and message | list, download or delete files |
+| Holder of the private link | everything the requester can do | — this is the requester by definition |
+| Another script on the origin | read keys in browser storage | exist at all (L5) |
+| Quantum adversary, later, with recorded traffic or stolen ciphertext | break X25519 | recover file keys, because of the ML-KEM-768 half |
+| Abuser | create requests for phishing, malware or illegal content | use the service at scale without hitting limits; serve content to the public |
+
+## Claims — each needs a test that tries to break it
+
+| # | claim | test shape |
+|---|---|---|
+| C1 | Stored data (database rows and bucket objects) contains no plaintext content, name or key | Send a file with a known marker in its content and name; scan every row and object byte for the marker. Seen failing once with encryption disabled |
+| C2 | A modified, reordered, truncated or spliced ciphertext fails to decrypt | The CRYPTO.md attack tests |
+| C3 | The request link cannot list, download or delete | Call each endpoint with everything the request link reveals; expect refusal. Paired positive: the private link succeeds |
+| C4 | An uploader detects a substituted public key | The server returns a different key; the send page refuses before encrypting anything |
+| C5 | Limits hold server-side | Call the API directly, bypassing the UI, over each limit and with choices outside PRODUCT.md's lists; expect refusal. Paired positive: the same calls within the limits succeed. In the gate (`packages/server/test/claims.test.ts`, `rate.test.ts`) and against the deployed instance (`tests/deployed/limits.spec.ts`, `expiry.spec.ts`; D58) |
+| C6 | Expired and deleted files are gone from the bucket, within minutes (D46) | Create, expire or delete, run the sweep, then list the prefix. Paired positive: the prefix was non-empty first. Built: `packages/server/test/sweep.test.ts` |
+| C7 | The private link's secret and the private key never reach the server | Run create, send and open in a real browser, recording every request's URL, headers and body; none contains the secret or the identity. Paired positive: the owner token does appear, so the recording worked |
+| C8 | Usage records hold no IP address, token, key or file name (D19); the per-visitor counts hold none either, only an HMAC under a salt deleted with them when the day ends (D48) | Run every flow with marker values in file names, links and request headers; scan the `usage` and `usage_daily` tables for them. Paired positive: the tables hold the expected byte counts. Per-visitor counts: scan every table for the address. Paired positive: the same scan finds the HMAC. Built: `packages/server/test/rate.test.ts` |
+| C9 | The requester accepts only files sent by a holder of the request link (FORMAT.md §4) | Encrypt a file to the recipient without the request link, with a forged card, a real card from another file, and a real header over another payload; each is refused. Paired positive: a file sent with the link is accepted |
+| C10 | With a password, the private link alone cannot list, download or delete, and the password never reaches the server (FORMAT.md §1a) | Open the inbox with the link and a wrong password, and with none; the server refuses each. Record every request while opening with the right one: none contains the password. Paired positive: the right password lists and downloads, and the recording holds the owner token. Built: `packages/client/test/client.test.ts`, `tests/browser/app.spec.ts` |
+| C11 | The bot check's script never runs on the app's origin, and its token is needed and checked by the server (D43, D54) | In real browsers: the check frame reads the app's storage and page, and is refused (SecurityError); the app ignores tokens posted by any other window or origin; a failing check tells the person and sends nothing. On the server: a missing, failing, overlong or wrong-hostname token is refused for asking, the first file of a delivery and reporting, and an instance without the check refuses a token; siteverify is sent only the secret and the token. Paired positives: the frame is at the check origin and the inbox is in the app's storage; the right token passes each call, through Cloudflare's own siteverify with its test keys. Built: `packages/server/test/human.test.ts`, `tests/browser/human.spec.ts`, `tests/deployed/check.spec.ts` |
+
+## Limits — said plainly in the product, never hidden
+
+- **Malicious or compromised JavaScript defeats everything.** That is true of every web-based end-to-end
+  encryption. Mitigations: open source, reproducible builds, a published build hash, a strict CSP that
+  runs only the script whose hash the page names, no third-party scripts (L5). A verifying CLI or browser
+  extension can come later.
+- **Metadata is visible to us**: sizes, counts, timing and IP addresses. "Zero-knowledge" is never claimed
+  about metadata.
+- **Anyone with the request link can send files**, and the requester cannot verify which link holder sent
+  them. The server alone cannot add files (C9), but it could hide files or regroup them into other
+  sendings: which files arrived together is metadata it holds.
+- **Someone with the request link who also controls the server's database** could substitute the key for
+  other senders (FORMAT.md, last table).
+- **The private link in browser history** — mitigated by stripping it on load.
+- **A password can be guessed offline** by someone who has the private link: a guess can be checked
+  against the request's public key without asking the server. Argon2id makes each guess slow and
+  memory-hungry, and own passwords need 12 characters; a short or common password can still fall. On the
+  browser that asked, the inbox opens without the password (FORMAT.md §1a).
+- **A presigned URL can be re-fetched until it expires** (ARCHITECTURE.md, Download path).
+- **No compliance claims.** Nothing here is certified or validated by any authority.
+- **No outside security review yet** (D51). The FAQ says so, and says how to report a problem.
+
+## Abuse
+
+- **Turnstile** on creating a request, starting a sending and sending a report, checked by the server
+  (D43, D54, built; C11). It runs in a sandboxed frame on its own subdomain, so its script never shares an
+  origin with the keys (L5). Cloudflare counts a token's use and its 300 seconds; the server checks the
+  reply and the hostname. **Rate limits** per IP (D48, built) and per request. What the check does not
+  stop: a person, or a paid solving service, passing it for a bot; the per-visitor limits and the
+  service-wide safeguards bound what one source can do. Staging runs on Cloudflare's test keys, which
+  pass any token: it is private, behind Cloudflare Access (D55; ARCHITECTURE.md, "Hosted infrastructure").
+- **No public file hosting**: downloads need the requester's capability, so the service cannot serve
+  malware to the public through a link.
+- **The request page is the phishing risk**: a stranger can write "Your bank needs your documents" as a
+  request's name. Mitigations: show the name in a clearly marked "message from the requester" box, never
+  in our own headings; a fixed line on every send page saying almondtransfer.app does not know who is
+  asking; a report button; takedown by request id. **Built** (D41): "Report this request" on every send
+  page and "Report abuse" on every page, which store the request's id, a reason, what the reporter wrote,
+  an optional email, and the request's name and message as the reporter's browser read them; each is
+  emailed whole to the operator's abuse inbox, at most 50 a day (D50). Taking a request down is done by
+  hand, with a command on the database (D57; TAKEDOWN.md). The email is plain text, says that what
+  follows was written by strangers, and keeps everything a stranger wrote out of its subject.
+- **almondtransfer.app is its own registrable domain**, so a blocklist entry or mail-reputation hit lands
+  on it alone. The controls above are launch requirements, not later work.
+- **Downloads use `Content-Disposition: attachment`** and are never rendered inline. Files are encrypted,
+  so nothing can be scanned; say so in the terms.
+- **An abuse address and a takedown runbook** before launch. **Built** (D50, D57).
+- **Terms of service and a privacy notice before launch**, in this project's own words (D51). Hosting encrypted content you cannot inspect has legal duties that differ by country.

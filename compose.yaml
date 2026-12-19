@@ -1,0 +1,18 @@
+# Almond Transfer Lite on your own server: the app, its storage and HTTPS, in one container.
+# Put your domain below, point it and files.<your domain> at this server, then: docker compose up -d
+# Instructions, and how to use a bucket you already have: docs/SELF-HOSTING.md
+
+services:
+  almondtransfer:
+    image: ghcr.io/almondtransfer/almondtransfer-lite:1
+    restart: unless-stopped
+    environment:
+      DOMAIN: example.com
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

@@ -1,0 +1,163 @@
+// Design B (PRODUCT.md): a green column with the words, and the action beside it. On a phone the green
+// parts sit above and below the action.
+import { h, fill, icons, type icon } from "./dom.ts";
+import { operator } from "./operator.ts";
+import { productName } from "./product.ts";
+
+type Child = Parameters<typeof fill>[1];
+
+export const app = (): HTMLElement => {
+  const root = document.getElementById("app");
+  if (!root) throw new Error("no #app element");
+  return root;
+};
+
+/** The Almond Transfer logo, and this product's tag. */
+export function logo(): HTMLElement {
+  return h(
+    "header",
+    { class: "brand" },
+    h(
+      "a",
+      {
+        class: "logo",
+        attrs: { href: "/", "aria-label": "Almond Transfer Lite, home" },
+      },
+      h("span", { class: "logo-almond" }, "Almond", h("sup", {}, "™")),
+      h("span", { class: "logo-transfer" }, "TRANSFER"),
+    ),
+    h("span", { class: "lite", attrs: { "aria-hidden": "true" } }, "Lite"),
+  );
+}
+
+function footer(): HTMLElement {
+  return h(
+    "footer",
+    { class: "foot" },
+    h(
+      "a",
+      { attrs: { href: "https://almondtransfer.com" } },
+      "By Almond Transfer",
+    ),
+    h("a", { attrs: { href: "/how" } }, "How it works"),
+    h("a", { attrs: { href: "/faq" } }, "Frequently asked questions"),
+    h("a", { attrs: { href: "/report" } }, "Report abuse"),
+    operator && h("a", { attrs: { href: "/terms" } }, "Terms"),
+    operator && h("a", { attrs: { href: "/privacy" } }, "Privacy"),
+  );
+}
+
+export interface Parts {
+  title: string;
+  side: Child[];
+  extra?: Child[];
+  main: Child[];
+}
+
+/** Draws a page. Returns the main column, which the page fills as it changes. */
+export function page(parts: Parts): HTMLElement {
+  document.title = `${parts.title} — ${productName}`;
+  const main = h("div", { class: "main-inner" }, ...parts.main);
+  fill(
+    app(),
+    h(
+      "div",
+      { class: "side" },
+      logo(),
+      h(
+        "div",
+        { class: "side-mid" },
+        h("div", { class: "side-body" }, ...parts.side),
+        parts.extra && h("div", { class: "side-extra" }, ...parts.extra),
+      ),
+      footer(),
+    ),
+    h("main", { class: "main", attrs: { id: "main" } }, main),
+  );
+  return main;
+}
+
+/** What protects the files, said plainly at the top of the pages people start from. */
+export const pqMark = () =>
+  h(
+    "p",
+    { class: "pq" },
+    icons.lock(),
+    h("span", {}, "Post-quantum end-to-end encryption"),
+  );
+
+/** A button with an icon after its label. */
+export function button(
+  label: string,
+  kind: "main" | "quiet" | "dark" | "lime" | "faint" | "text",
+  onClick: () => void,
+  iconAfter?: ReturnType<typeof icon>,
+  extra = "",
+): HTMLButtonElement {
+  return h(
+    "button",
+    {
+      class: `btn-${kind} ${extra}`.trim(),
+      attrs: { type: "button" },
+      on: { click: onClick },
+    },
+    label,
+    iconAfter,
+  );
+}
+
+/** Copies text, and says so on the button for two seconds. Without the clipboard, selects the text. */
+export async function copy(
+  text: string,
+  from: HTMLButtonElement,
+  shown?: Element,
+) {
+  const label = from.childNodes[0];
+  try {
+    await navigator.clipboard.writeText(text);
+    if (label) {
+      const before = label.textContent;
+      label.textContent = "Copied";
+      setTimeout(() => {
+        label.textContent = before;
+      }, 2000);
+    }
+  } catch {
+    if (shown) getSelection()?.selectAllChildren(shown);
+  }
+}
+
+/** A line that tells assistive technology what changed. */
+export function status(text = ""): HTMLElement {
+  return h("p", { class: "note", attrs: { role: "status" } }, text);
+}
+
+/**
+ * A password box with a button that shows or hides what is in it. `shown` is how it starts. The box
+ * never leaves the page: no autocomplete name a browser would sync, no spelling check that sends it.
+ */
+export function passwordField(input: HTMLInputElement, shown: boolean) {
+  for (const [name, value] of Object.entries({
+    autocomplete: "off",
+    autocapitalize: "off",
+    spellcheck: "false",
+  }))
+    input.setAttribute(name, value);
+  const toggle = h("button", {
+    class: "pw-eye",
+    attrs: { type: "button" },
+    on: {
+      click: () => {
+        show(input.type === "password");
+      },
+    },
+  });
+  const show = (on: boolean) => {
+    input.type = on ? "text" : "password";
+    toggle.setAttribute("aria-label", on ? "Hide password" : "Show password");
+    toggle.setAttribute("aria-pressed", String(on));
+    toggle.replaceChildren(on ? icons.eyeOff() : icons.eye());
+  };
+  show(shown);
+  return h("div", { class: "pw-field" }, input, toggle);
+}

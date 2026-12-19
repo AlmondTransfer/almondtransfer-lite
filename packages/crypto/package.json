@@ -1,0 +1,22 @@
+{
+  "name": "@almondtransfer-lite/crypto",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bytes": "./src/bytes.ts",
+    "./format": "./src/format.ts"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@scure/base": "2.5.1",
+    "age-encryption": "0.3.1"
+  },
+  "devDependencies": {
+    "@noble/curves": "2.2.0",
+    "@noble/post-quantum": "0.6.1",
+    "cctv-age": "0.2.0"
+  }
+}
