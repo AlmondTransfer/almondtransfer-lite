@@ -45,6 +45,8 @@
 //   footer.
 // - "the links page says what was chosen" (2026-12-19, Chromium): with the summary leaving out the
 //   password, and, separately, saying "1 downloads".
+// - "the first page", what is chosen at first (2026-12-19, Chromium): with the largest of each chosen,
+//   as before; and with the kept time starting at the largest while 1 day is chosen.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -1006,6 +1008,22 @@ test("the first page: six promises one under another; lime only on the wordmark 
     };
     await oneUnderAnother();
 
+    // What is chosen at first (D64), and the kept time it gives.
+    for (const [legend, choice] of [
+      ["Link works for", "1 day"],
+      ["Files allowed", "25"],
+      ["Total size limit", "1 GB"],
+      ["Downloads allowed", "3"],
+    ] as const)
+      await expect(
+        page
+          .locator("fieldset", { hasText: legend })
+          .locator("input:checked + label"),
+      ).toHaveText(choice);
+    await expect(
+      page.locator("fieldset", { hasText: "Link works for" }).locator(".hint"),
+    ).toHaveText("Files are kept for 1 day after they arrive.");
+
     // Lime only on the wordmark and the badge, pseudo-elements and icons included.
     const lime = await page.evaluate(() => {
       const found: string[] = [];
@@ -1129,7 +1147,7 @@ test("the links page says what was chosen, and leads back to the form", async ({
     await locked.locator("#password-on").check();
     await locked.locator("button.ask").click();
     await expect(locked.locator(".side .lede")).toHaveText(
-      "Works for 3 days · up to 50 files · 5 GB total · 5 downloads · password on",
+      "Works for 1 day · up to 25 files · 1 GB total · 3 downloads · password on",
     );
   } finally {
     await context.close();

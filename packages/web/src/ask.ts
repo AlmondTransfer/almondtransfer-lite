@@ -31,14 +31,25 @@ const HOUR = 3600;
 const duration = (seconds: number) =>
   seconds < HOUR ? `${String(seconds / 60)} min` : timeLeft(seconds * 1000);
 
-/** A row of choices, the last (the largest) chosen. */
+/** What is chosen at first (D64). A plan without one of these starts at its largest. */
+const PREFERRED = {
+  expiresIn: 24 * HOUR,
+  maxBytes: 1024 ** 3,
+  maxFiles: 25,
+  downloadsPerFile: 3,
+} as const;
+const first = (name: keyof typeof PREFERRED, values: readonly number[]) =>
+  values.includes(PREFERRED[name]) ? PREFERRED[name] : Math.max(...values);
+
+/** A row of choices, the preferred one chosen. */
 function choices(
-  name: string,
+  name: keyof typeof PREFERRED,
   legend: string,
   values: readonly number[],
   label: (value: number) => string,
   hint?: HTMLElement,
 ): HTMLFieldSetElement {
+  const chosenFirst = first(name, values);
   return h(
     "fieldset",
     {},
@@ -46,12 +57,12 @@ function choices(
     h(
       "div",
       { class: "seg" },
-      ...values.flatMap((value, index) => {
+      ...values.flatMap((value) => {
         const id = `${name}-${String(value)}`;
         const input = h("input", {
           attrs: { type: "radio", name, id, value: String(value) },
         });
-        input.checked = index === values.length - 1;
+        input.checked = value === chosenFirst;
         return [input, h("label", { attrs: { for: id } }, label(value))];
       }),
     ),
@@ -261,7 +272,7 @@ export function askPage(api: Api): void {
   const showKeep = (seconds: number) => {
     keepHint.textContent = `Files are kept for ${timeLeft(seconds * 1000)} after they arrive.`;
   };
-  showKeep(Math.max(...plan.expiresIn));
+  showKeep(first("expiresIn", plan.expiresIn));
   const nameInput = h("input", {
     class: "input",
     attrs: {
