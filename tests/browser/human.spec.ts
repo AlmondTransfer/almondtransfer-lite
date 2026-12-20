@@ -189,3 +189,17 @@ test("How it works and the questions say what the check is, only where there is 
     await expect(page.locator("main")).not.toContainText(said);
   }
 });
+
+// D61. Seen failing on 2026-12-19, in all three engines: with how.ts ignoring the build's setting (the
+// hosted build said nothing), and with the line always shown (the plain build said it).
+test("How it works says the connections are post-quantum only where the build says so", async ({
+  page,
+}) => {
+  const said = "also use post-quantum key exchange";
+  await page.goto(`${CHECKED}/how`);
+  await expect(page.locator("main")).toContainText(said);
+  // The plain build, as the Docker image: drawn (positive control), and silent about it.
+  await page.goto("http://127.0.0.1:4173/how");
+  await expect(page.locator("main h2").first()).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(said);
+});

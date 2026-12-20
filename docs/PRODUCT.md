@@ -121,6 +121,8 @@ sending's time left.
 **May say, because the code makes it true:**
 - "End-to-end encrypted." "Encrypted on your device before it is sent." "We can't open your files."
 - "Post-quantum: ML-KEM-768 with X25519 (hybrid)."
+- On an instance deployed to Cloudflare by `scripts/deploy.ts` only: "Connections to this site and its storage
+  also use post-quantum key exchange when your browser supports it" (D61, checked after every deploy).
 - "Files are deleted 3 days after they arrive" (or the time chosen), "or sooner if you delete them."
 
 **Must never say:** "military grade", "certified", "compliant", "FIPS validated", "government approved",

@@ -209,12 +209,14 @@ export function operatorFrom(value: unknown): Operator {
 }
 
 /** `checkOrigin`: where the check page is served, for an instance with the bot check. `operator`: who
- * runs it, for an instance with terms and a privacy notice. */
+ * runs it, for an instance with terms and a privacy notice. `postQuantumTls`: its pages, check page and
+ * bucket all take post-quantum key exchange in TLS, so How it works may say so (D61). */
 export async function buildApp(
   out: string,
   bucketOrigin: string | undefined,
   checkOrigin?: string,
   operator?: Operator,
+  postQuantumTls = false,
 ): Promise<void> {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -222,6 +224,7 @@ export async function buildApp(
     CHECK_ORIGIN: checkOrigin === undefined ? "" : originOf(checkOrigin),
     OPERATOR:
       operator === undefined ? "" : JSON.stringify(operatorFrom(operator)),
+    POST_QUANTUM_TLS: postQuantumTls ? "1" : "",
   });
   const style = readFileSync(here("app.css"), "utf8");
   cpSync(here("fonts"), join(out, "fonts"), { recursive: true });

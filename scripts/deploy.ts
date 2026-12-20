@@ -212,12 +212,14 @@ if (secretsFile !== undefined) {
 }
 
 // The pages, allowed to reach this instance's bucket and nothing else but their own origin, and to frame
-// the check page's.
+// the check page's. Cloudflare serves the pages, the check page and R2 with post-quantum key exchange
+// (D61), which pnpm test:deployed checks.
 await buildApp(
   "packages/web/dist",
   output("s3_endpoint"),
   check && `https://${check.hostname}`,
   operator,
+  true,
 );
 console.log(`deploy: built the pages for ${output("s3_endpoint")}`);
 if (check) {

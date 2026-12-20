@@ -7,6 +7,11 @@ import { page } from "./layout.ts";
 import { size, timeLeft } from "./words.ts";
 
 const plan = defaultPlan;
+/** Set by the build: "1" on an instance whose pages, check page and bucket take post-quantum key exchange
+ * in TLS, as on Cloudflare (scripts/deploy.ts; checked by tests/deployed/tls.spec.ts; D61). */
+declare const POST_QUANTUM_TLS: string;
+const postQuantumTls =
+  typeof POST_QUANTUM_TLS === "string" && POST_QUANTUM_TLS === "1";
 
 function section(
   title: string,
@@ -44,6 +49,8 @@ export function howPage(): void {
         "The encryption",
         "End-to-end encrypted. Post-quantum: ML-KEM-768 with X25519 (hybrid), so a break of either one alone does not expose a file.",
         "Files use the open age format (age-encryption.org/v1).",
+        postQuantumTls &&
+          "Connections to this site and its storage also use post-quantum key exchange when your browser supports it.",
       ),
       section(
         "What we can see",

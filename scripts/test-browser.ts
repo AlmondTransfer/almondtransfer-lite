@@ -33,11 +33,13 @@ const checked = mkdtempSync(join(tmpdir(), "almond-browser-checked-"));
 let status: number;
 try {
   await buildApp(pages, garage.env["S3_ENDPOINT"]);
+  // The hosted instance as scripts/deploy.ts builds it: the check, an operator, post-quantum TLS.
   await buildApp(
     join(checked, "app"),
     garage.env["S3_ENDPOINT"],
     CHECK,
     OPERATOR,
+    true,
   );
   await buildCheck(join(checked, "check"), CHECKED, PASSES);
   await buildCheck(join(checked, "check-fails"), CHECKED, FAILS);

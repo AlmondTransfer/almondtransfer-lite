@@ -361,8 +361,9 @@ tests against a throwaway Garage server (`scripts/garage.ts`), locally and in CI
   `scripts/deploy.ts` writes `wrangler.instance.json` (ignored by git) from `wrangler.jsonc`, those
   values and Terraform's outputs.
 - **After every deploy, the deployed path is tested with the passing case**, in real browsers:
-  `pnpm test:deployed` (Chromium, Firefox, WebKit) sends a file through the instance and its bucket and
-  checks the bucket's CORS rule; then `pnpm test:deployed:limits` calls the API directly over each limit
+  `pnpm test:deployed` (Chromium, Firefox, WebKit) sends a file through the instance and its bucket,
+  checks the bucket's CORS rule and that the pages, the check page and the bucket take post-quantum key
+  exchange in TLS (C12, D61); then `pnpm test:deployed:limits` calls the API directly over each limit
   and each per-visitor rate, without a browser (C5, D58). `pnpm test:deployed:expiry` (ten minutes) checks
   that nothing is accepted or issued after a request's time and that download URLs end, and
   `pnpm test:deployed:large` sends 5 GiB in Chromium at flat memory, when what they test changes. They
