@@ -336,11 +336,10 @@ button:disabled {
   transform: rotate(45deg);
 }
 
-/* The first page's six promises: two columns, read across; one column below 720px. */
+/* The first page's six promises, one under another. */
 .zero {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 36px 32px;
+  gap: 28px;
 }
 .zero > div {
   padding-top: 20px;
@@ -362,11 +361,6 @@ button:disabled {
 .zero a {
   color: var(--paper);
   text-underline-offset: 4px;
-}
-@media (max-width: 720px) {
-  .zero {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Two numbered steps on the "link ready" page */

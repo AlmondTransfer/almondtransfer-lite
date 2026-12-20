@@ -39,8 +39,8 @@
 //   holding once one is; with the send page still holding after Sent; and with the inbox not letting go
 //   after a download, and, separately, not holding during one.
 // - "the first page" (2026-12-19, Chromium): with the chosen options' words in lime, and, separately,
-//   the main button's arrow; with the promises in one column everywhere, and, separately, in two on a
-//   phone; with the kept time in short words ("10 min"); with View source opening in the same tab; with
+//   the main button's arrow; with the promises in two columns (read across), and, separately, in two
+//   on a phone only; with the kept time in short words ("10 min"); with View source opening in the same tab; with
 //   its rel saying "opener"; with the phone's mark under 44 pixels wide; and with no View source in the
 //   footer.
 // - "the links page says what was chosen" (2026-12-19, Chromium): with the summary leaving out the
@@ -968,7 +968,7 @@ test("every sending is marked unverified, and says why on hover or focus", async
   }
 });
 
-test("the first page: six promises read across, one column on a phone; lime only on the wordmark and the badge; View source opens the code", async ({
+test("the first page: six promises one under another; lime only on the wordmark and the badge; View source opens the code", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -991,22 +991,20 @@ test("the first page: six promises read across, one column on a phone; lime only
       "Zero leftovers",
       "Zero cost",
     ]);
-    const corners = () =>
-      titles.evaluateAll((all) =>
+    /** The promises are one under another, in order: one left edge, six rows going down. */
+    const oneUnderAnother = async () => {
+      const corners = await titles.evaluateAll((all) =>
         all.map((title) => {
           const box = title.getBoundingClientRect();
           return [Math.round(box.left), Math.round(box.top)] as const;
         }),
       );
-    // Two columns, read across.
-    const wide = await corners();
-    expect(new Set(wide.map(([left]) => left)).size).toBe(2);
-    for (const row of [0, 2, 4]) {
-      const [left = 0, top = 0] = wide[row] ?? [];
-      const [nextLeft = 0, nextTop = 0] = wide[row + 1] ?? [];
-      expect(nextTop).toBe(top);
-      expect(nextLeft).toBeGreaterThan(left);
-    }
+      expect(new Set(corners.map(([left]) => left)).size).toBe(1);
+      const tops = corners.map(([, top]) => top);
+      expect(tops).toEqual([...tops].sort((a, b) => a - b));
+      expect(new Set(tops).size).toBe(6);
+    };
+    await oneUnderAnother();
 
     // Lime only on the wordmark and the badge, pseudo-elements and icons included.
     const lime = await page.evaluate(() => {
@@ -1085,13 +1083,9 @@ test("the first page: six promises read across, one column on a phone; lime only
     );
     await opened.close();
 
-    // On a phone: one column in the same order, and the mark alone, still 44 pixels square to tap.
+    // On a phone: the same list, and the mark alone, still 44 pixels square to tap.
     await page.setViewportSize({ width: 390, height: 844 });
-    const narrow = await corners();
-    expect(new Set(narrow.map(([left]) => left)).size).toBe(1);
-    const tops = narrow.map(([, top]) => top);
-    expect(tops).toEqual([...tops].sort((a, b) => a - b));
-    expect(new Set(tops).size).toBe(6);
+    await oneUnderAnother();
     const box = await source.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
