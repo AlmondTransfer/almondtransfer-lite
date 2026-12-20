@@ -15,7 +15,9 @@
 //   7. if its storage stops, the container stops, and Docker starts it again
 //   8. set to use a bucket elsewhere, it starts without its own storage, its page's policy naming that
 //      bucket. A transfer through a bucket elsewhere is not tested here: this machine has none.
-// Then it removes the container and its data. Run with pnpm test:compose; CI runs it too.
+// Then it removes the container and its data. Run with pnpm test:compose. CI's image workflow runs it on
+// the image its build job made, loaded as almondtransfer-lite:test, with COMPOSE_TEST_IMAGE=loaded: it
+// then builds nothing (D66).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -136,7 +138,9 @@ function deployedTests(...args: string[]): void {
 
 try {
   compose("down", "-v", "--remove-orphans");
-  show("docker", [...COMPOSE, "build"]);
+  const loaded = process.env["COMPOSE_TEST_IMAGE"] === "loaded";
+  if (loaded) run("docker", ["image", "inspect", "almondtransfer-lite:test"]);
+  else show("docker", [...COMPOSE, "build"]);
 
   const wrong = spawnSync(
     "docker",
@@ -153,7 +157,7 @@ try {
   assert.match(wrong.stderr, /DOMAIN must be a domain name/);
   check("a wrong DOMAIN stops the container, saying why");
 
-  compose("up", "-d");
+  compose("up", "-d", ...(loaded ? ["--no-build"] : []));
   const page = await ready();
   assert.ok(page.includes(`connect-src 'self' ${FILES};`), "the page's policy");
   assert.ok(!page.includes("bucket.invalid"));

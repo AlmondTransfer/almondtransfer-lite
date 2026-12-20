@@ -55,7 +55,8 @@ storage and API tests, removed when they finish.
 One container runs the app, the storage for its files and HTTPS. Put your domain in
 [compose.yaml](compose.yaml), then `docker compose up -d`. Instructions, and how to use a bucket you
 already have, such as Cloudflare R2: [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md). `pnpm test:compose`
-builds the image and tests it on this machine; CI runs it on every push.
+builds the image and tests it on this machine. CI builds and tests it for amd64 and arm64 on every push,
+and publishes it from version tags.
 
 ## Licence
 

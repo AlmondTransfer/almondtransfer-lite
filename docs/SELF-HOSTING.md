@@ -34,6 +34,19 @@ is doing: `docker compose logs -f`.
 docker compose pull && docker compose up -d
 ```
 
+## Check the image
+
+The image is built for amd64 and arm64 by the repository's own workflow
+([image.yml](../.github/workflows/image.yml)), from a version tag on `main`, and GitHub signs a record of
+the commit and the workflow that built it. To check it, with GitHub's `gh` tool:
+
+```sh
+gh attestation verify oci://ghcr.io/almondtransfer/almondtransfer-lite:1 --repo AlmondTransfer/almondtransfer-lite
+```
+
+`:1` follows the latest 1.x release. To update only when you choose, put a whole version, such as
+`:1.0.0`, in `compose.yaml`.
+
 ## Back up
 
 Everything it keeps is in its `data` volume: the database, the keys, the files and the certificates. Stop

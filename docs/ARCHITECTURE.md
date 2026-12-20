@@ -304,11 +304,18 @@ rules are then its operator's to set (`node selfhost/setup.ts bucket` when its k
 **The image has no bot check** (D54): it would need a Turnstile account and a third hostname. Its
 per-visitor limits and safeguards still apply.
 
-**Tests.** `pnpm test:compose` (`scripts/test-compose.ts`, and a CI job) builds the image from the checkout
+**Tests.** `pnpm test:compose` (`scripts/test-compose.ts`) builds the image from the checkout
 and runs it with `selfhost/compose.test.yaml` at `https://localhost:8443` and `https://localhost:8444`,
 with Caddy's local certificate authority. It runs `pnpm test:deployed` against it in three browsers, and
 checks a forged X-Forwarded-For, a restart, the app key's limits, a stopped Garage and the bucket-elsewhere
 setting. A transfer through a bucket elsewhere is not tested there.
+
+**Publishing** (D66). `.github/workflows/image.yml` builds the image for amd64 and arm64 on every push, in
+a job that runs only `docker build`, and tests those bytes with `pnpm test:compose`
+(`COMPOSE_TEST_IMAGE=loaded`). On a version tag (`v1.2.3`) on a commit of `main`, a third job pushes them
+to `ghcr.io/almondtransfer/almondtransfer-lite` as `1.2.3`, `1.2` and `1`, with a signed record of the
+build (GitHub's artifact attestations). Only that job may write packages, and it runs no code of the
+project's.
 
 **Without Docker**, the Node server runs on its own (`main.ts` lists its settings): build the pages with
 the bucket's origin (`BUCKET_ORIGIN=… pnpm build`, "The pages"; with the bot check also `CHECK_ORIGIN`,

@@ -23,6 +23,8 @@ FROM base AS server
 RUN pnpm install --frozen-lockfile --prod --filter "@almondtransfer-lite/server..."
 
 FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+LABEL org.opencontainers.image.source="https://github.com/AlmondTransfer/almondtransfer-lite" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY --from=garage /garage /usr/local/bin/garage
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 WORKDIR /app
