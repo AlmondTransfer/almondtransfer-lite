@@ -96,7 +96,8 @@ test("a private instance is closed to everyone else", async ({ request }) => {
   }
 });
 
-// Seen failing on 2026-12-19: against staging before it had the file (404); and, for the image's side,
+// Seen failing on 2026-12-19: against staging before it had the file (404), and with it, before _headers
+// named its charset (text/plain alone); and, for the image's side,
 // with DEPLOYED_IMAGE=1 (then DEPLOYED_NO_OPERATOR) against a local server holding the file (200 where 404 was expected), and
 // against one without its favicon (the positive control).
 test("an instance that names who runs it says where to report a security problem (RFC 9116), and the image does not", async ({

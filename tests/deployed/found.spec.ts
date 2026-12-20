@@ -4,8 +4,10 @@
 // icons. Run with pnpm test:deployed.
 //
 // Seen failing on 2026-12-19: against staging before its pages were drawn (no words before the script,
-// and no robots.txt of ours); and with DEPLOYED_IMAGE=1 against a local server holding a build drawn
-// as scripts/deploy.ts draws one (words where none were expected, and a robots.txt).
+// and no robots.txt of ours); against staging once drawn, before _headers named the text files' charset
+// (Workers sent text/plain alone; wrangler dev adds the charset, so only a deploy shows it); and with
+// DEPLOYED_IMAGE=1 against a local server holding a build drawn as scripts/deploy.ts draws one (words
+// where none were expected, and a robots.txt).
 import { expect, type Page } from "@playwright/test";
 import {
   llmsTxtFor,
@@ -76,7 +78,7 @@ test("robots.txt, sitemap.xml and llms.txt name the instance's pages, and the im
     return;
   }
   const robots = await get("/robots.txt");
-  expect(robots.headers()["content-type"]).toMatch(/^text\/plain\b/);
+  expect(robots.headers()["content-type"]).toBe("text/plain; charset=utf-8");
   // Cloudflare may put its own lines first, on a zone that has its managed robots.txt on.
   expect((await robots.text()).endsWith(robotsTxtFor(origin))).toBe(true);
   const sitemap = await get("/sitemap.xml");
@@ -86,7 +88,7 @@ test("robots.txt, sitemap.xml and llms.txt name the instance's pages, and the im
     sitePages(true).map((site) => new URL(site.path, origin).href),
   );
   const llms = await get("/llms.txt");
-  expect(llms.headers()["content-type"]).toMatch(/^text\/plain\b/);
+  expect(llms.headers()["content-type"]).toBe("text/plain; charset=utf-8");
   expect(await llms.text()).toBe(llmsTxtFor(origin, true));
 });
 

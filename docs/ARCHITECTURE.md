@@ -227,7 +227,9 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
   a home-screen app's storage apart from Safari's, which would separate a requester from their inbox.
 - **security.txt** (RFC 9116; D65): an instance that names who runs it gets `/.well-known/security.txt`,
   written by `scripts/deploy.ts` (`writeSecurityTxt` in `build.ts`). It points to the repository's private
-  reporting, as `SECURITY.md` does, and expires 364 days after the deploy. The image has none.
+  reporting, as `SECURITY.md` does, and expires 364 days after the deploy. The image has none. It and
+  the other text files are sent as `text/plain; charset=utf-8` by a rule in `_headers`: Workers leave the
+  charset out, though `wrangler dev` adds it.
 - **The bot check** (D43, D54): Cloudflare Turnstile on a page of its own (`packages/web/check.html`,
   `src/check.ts`), built into `dist-check/` and served from another origin, never the app's. The app's
   page allows that one origin in `frame-src` (`'none'` without the check) and frames it, sandboxed

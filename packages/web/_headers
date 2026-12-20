@@ -5,6 +5,14 @@
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
+# Text files the deploy writes say their charset, as RFC 9116 asks of security.txt; Workers send text/plain
+# without one (D65, D67).
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+/.well-known/security.txt
+  Content-Type: text/plain; charset=utf-8
 # Pages: asked for again each time, and never changed on the way (no analytics or other scripts added).
 /
   Cache-Control: no-cache, no-transform
