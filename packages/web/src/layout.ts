@@ -2,7 +2,7 @@
 // parts sit above and below the action.
 import { h, fill, icons, type icon } from "./dom.ts";
 import { operator } from "./operator.ts";
-import { productName } from "./product.ts";
+import { productName, sourceUrl } from "./product.ts";
 
 type Child = Parameters<typeof fill>[1];
 
@@ -12,7 +12,22 @@ export const app = (): HTMLElement => {
   return root;
 };
 
-/** The Almond Transfer logo, and this product's tag. */
+/** A link to the code, which opens in a new tab. */
+const toSource = (attrs: Record<string, string>, ...children: Child[]) =>
+  h(
+    "a",
+    {
+      attrs: {
+        href: sourceUrl,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        ...attrs,
+      },
+    },
+    ...children,
+  );
+
+/** The Almond Transfer logo, this product's tag, and a link to the code. */
 export function logo(): HTMLElement {
   return h(
     "header",
@@ -27,6 +42,11 @@ export function logo(): HTMLElement {
       h("span", { class: "logo-transfer" }, "TRANSFER"),
     ),
     h("span", { class: "lite", attrs: { "aria-hidden": "true" } }, "Lite"),
+    toSource(
+      { class: "source", "aria-label": "View source on GitHub" },
+      icons.github(),
+      h("span", { class: "source-text" }, "View source"),
+    ),
   );
 }
 
@@ -42,6 +62,7 @@ function footer(): HTMLElement {
     h("a", { attrs: { href: "/how" } }, "How it works"),
     h("a", { attrs: { href: "/faq" } }, "Frequently asked questions"),
     h("a", { attrs: { href: "/report" } }, "Report abuse"),
+    toSource({}, "View source"),
     operator && h("a", { attrs: { href: "/terms" } }, "Terms"),
     operator && h("a", { attrs: { href: "/privacy" } }, "Privacy"),
   );
@@ -79,12 +100,7 @@ export function page(parts: Parts): HTMLElement {
 
 /** What protects the files, said plainly at the top of the pages people start from. */
 export const pqMark = () =>
-  h(
-    "p",
-    { class: "pq" },
-    icons.lock(),
-    h("span", {}, "Post-quantum end-to-end encryption"),
-  );
+  h("p", { class: "pq" }, "Post-quantum, end-to-end encryption");
 
 /** A button with an icon after its label. */
 export function button(

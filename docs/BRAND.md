@@ -6,7 +6,7 @@
 |---|---|---|
 | Almond Green | `#102E25` | text, the top band, buttons |
 | Paper | `#F8F7F2` | page background |
-| Lime | `#DCFAAE` | accent on green |
+| Lime | `#DCFAAE` | accent on green: one or two things a view. On the first page, the wordmark and the badge only |
 | Label | `#465D52` | secondary text |
 | Panel | `#E9EFE6` | panels |
 | Rule light | `#D8E1D8` | lines on paper; progress-bar track |
@@ -22,11 +22,13 @@ written in words beside it.
 
 ## Type
 
-- **Source Serif 4** for headings, **Archivo** for labels and buttons (uppercase), **Inter** for body text.
+- **Source Serif 4** for headings (600; 400 for the first page's promises), **Archivo** for labels and
+  buttons (uppercase), **Inter** for body text.
 - All three are under the SIL Open Font License. **Self-host them** (L5): no Google Fonts.
 
 ## Shape and tone
 
 - Square corners. A green band at the top of each page, paper below it.
 - Short copy. Say the thing and stop.
-- No stock photos and no padlock clip-art.
+- No stock photos and no padlock clip-art. Icons only on controls, and **GitHub's mark**, as GitHub
+  publishes it (github.com/logos), in one colour, beside "View source": people know it faster than words.

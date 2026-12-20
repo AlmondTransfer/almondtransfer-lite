@@ -53,6 +53,13 @@
 @font-face {
   font-family: "Source Serif 4";
   font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/source-serif-4-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
   font-weight: 600;
   font-display: swap;
   src: url("/fonts/source-serif-4-latin-600-normal.woff2") format("woff2");
@@ -210,6 +217,46 @@ button:disabled {
   letter-spacing: 0.16em;
   color: var(--lime);
 }
+/* The link to the code: GitHub's mark and words, in Paper; Lime on hover. 44px tall to tap. */
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: -10px 0 -10px auto;
+  color: var(--paper);
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.source:hover {
+  color: var(--lime);
+}
+.source svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: currentColor;
+}
+/* On a narrow phone, the mark alone; its name stays for screen readers, and the footer says it. */
+@media (max-width: 440px) {
+  .source {
+    justify-content: center;
+    min-width: 44px;
+  }
+  .source-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .lite {
   padding: 2px 6px 1px;
   border: 1px solid var(--lime);
@@ -225,7 +272,6 @@ button:disabled {
 .pq {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
   margin-bottom: 28px;
   padding: 10px 16px;
   border: 2px solid var(--lime);
@@ -237,15 +283,10 @@ button:disabled {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.pq svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-}
 
+.eyebrow.is-quiet {
+  color: var(--footnote);
+}
 .eyebrow {
   margin-bottom: 16px;
   color: var(--lime);
@@ -295,25 +336,37 @@ button:disabled {
   transform: rotate(45deg);
 }
 
-.assure {
+/* The first page's six promises: two columns, read across; one column below 720px. */
+.zero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px 32px;
+}
+.zero > div {
+  padding-top: 20px;
   border-top: 1px solid var(--rule-dark);
 }
-.assure li {
-  position: relative;
-  padding: 16px 0 16px 32px;
-  border-bottom: 1px solid var(--rule-dark);
-  color: var(--footnote);
+.zero dt {
+  color: var(--paper);
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 34px;
 }
-.assure li::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 21px;
-  width: 6px;
-  height: 11px;
-  border: solid var(--lime);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+.zero dd {
+  margin: 6px 0 0;
+  color: var(--on-dark);
+  font-size: 15px;
+  line-height: 23px;
+}
+.zero a {
+  color: var(--paper);
+  text-underline-offset: 4px;
+}
+@media (max-width: 720px) {
+  .zero {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Two numbered steps on the "link ready" page */
@@ -839,7 +892,7 @@ legend {
   z-index: 1;
   border-color: var(--green);
   background: var(--green);
-  color: var(--lime);
+  color: var(--paper);
 }
 
 .btn-main {
@@ -875,6 +928,18 @@ legend {
   display: flex;
   width: 100%;
 }
+/* Lime stays on the wordmark and the badge on the first page. */
+.ask svg {
+  stroke: currentColor;
+}
+.under-btn {
+  margin-top: 12px;
+  color: var(--label);
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
+  text-wrap: balance;
+}
 .btn-main.is-sm {
   height: 48px;
   padding: 0 20px;
@@ -904,6 +969,7 @@ legend {
   line-height: 16px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }

@@ -38,6 +38,13 @@
 //   the links page never letting go, and, separately, letting go without the password; with the send page holding with no file chosen, and, separately, not
 //   holding once one is; with the send page still holding after Sent; and with the inbox not letting go
 //   after a download, and, separately, not holding during one.
+// - "the first page" (2026-12-19, Chromium): with the chosen options' words in lime, and, separately,
+//   the main button's arrow; with the promises in one column everywhere, and, separately, in two on a
+//   phone; with the kept time in short words ("10 min"); with View source opening in the same tab; with
+//   its rel saying "opener"; with the phone's mark under 44 pixels wide; and with no View source in the
+//   footer.
+// - "the links page says what was chosen" (2026-12-19, Chromium): with the summary leaving out the
+//   password, and, separately, saying "1 downloads".
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -961,6 +968,180 @@ test("every sending is marked unverified, and says why on hover or focus", async
   }
 });
 
+test("the first page: six promises read across, one column on a phone; lime only on the wordmark and the badge; View source opens the code", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: BASE,
+    viewport: { width: 1440, height: 900 },
+  });
+  // GitHub, answered here: the test checks where the link goes, not GitHub.
+  await context.route("https://github.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>code</title>" }),
+  );
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    const titles = page.locator(".zero dt");
+    await expect(titles).toHaveText([
+      "Zero knowledge",
+      "Zero login",
+      "Zero tracking",
+      "Zero installs",
+      "Zero leftovers",
+      "Zero cost",
+    ]);
+    const corners = () =>
+      titles.evaluateAll((all) =>
+        all.map((title) => {
+          const box = title.getBoundingClientRect();
+          return [Math.round(box.left), Math.round(box.top)] as const;
+        }),
+      );
+    // Two columns, read across.
+    const wide = await corners();
+    expect(new Set(wide.map(([left]) => left)).size).toBe(2);
+    for (const row of [0, 2, 4]) {
+      const [left = 0, top = 0] = wide[row] ?? [];
+      const [nextLeft = 0, nextTop = 0] = wide[row + 1] ?? [];
+      expect(nextTop).toBe(top);
+      expect(nextLeft).toBeGreaterThan(left);
+    }
+
+    // Lime only on the wordmark and the badge, pseudo-elements and icons included.
+    const lime = await page.evaluate(() => {
+      const found: string[] = [];
+      for (const element of document.querySelectorAll("body *"))
+        for (const pseudo of [null, "::before", "::after"]) {
+          const style = getComputedStyle(element, pseudo);
+          if (pseudo !== null && style.content === "none") continue;
+          const colours = [
+            style.color,
+            style.backgroundColor,
+            style.borderTopColor,
+            style.borderBottomColor,
+            style.borderLeftColor,
+            style.borderRightColor,
+            style.fill,
+            style.stroke,
+          ];
+          const shown =
+            pseudo !== null ||
+            element.closest("svg") !== null ||
+            [...element.childNodes].some(
+              (node) =>
+                node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
+            ) ||
+            style.backgroundColor === "rgb(220, 250, 174)" ||
+            style.borderTopWidth !== "0px";
+          if (shown && colours.includes("rgb(220, 250, 174)"))
+            found.push(
+              `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}${pseudo ?? ""}`,
+            );
+        }
+      return found;
+    });
+    // Positive control: the badge is lime.
+    expect(lime).toContain("p.pq");
+    expect(
+      lime.filter((at) => !/^span\.(logo-transfer|lite)$|^p\.pq$/.test(at)),
+    ).toEqual([]);
+
+    // The kept time follows the choice, in words.
+    for (const [choice, words] of [
+      ["10 min", "10 minutes"],
+      ["1 hour", "1 hour"],
+      ["1 day", "1 day"],
+      ["3 days", "3 days"],
+    ] as const) {
+      const field = page.locator("fieldset", { hasText: "Link works for" });
+      await field.locator("label", { hasText: choice }).click();
+      await expect(field.locator(".hint")).toHaveText(
+        `Files are kept for ${words} after they arrive.`,
+      );
+    }
+
+    // View source: GitHub's mark and words, one link, opened with the keyboard in a new tab; and the
+    // same link in the footer. (The new tab gets no way back to this page whatever rel says: the page's
+    // opener policy and the browsers' own default for new tabs see to that, so rel is checked as written.)
+    const source = page.getByRole("link", { name: "View source on GitHub" });
+    await expect(source).toHaveText("View source");
+    await expect(source.locator("svg")).toHaveAttribute("aria-hidden", "true");
+    await expect(source).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(
+      page.locator("footer").getByRole("link", { name: "View source" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/AlmondTransfer/almondtransfer-lite",
+    );
+    await source.focus();
+    const [opened] = await Promise.all([
+      context.waitForEvent("page"),
+      page.keyboard.press("Enter"),
+    ]);
+    await opened.waitForLoadState();
+    expect(opened.url()).toBe(
+      "https://github.com/AlmondTransfer/almondtransfer-lite",
+    );
+    await opened.close();
+
+    // On a phone: one column in the same order, and the mark alone, still 44 pixels square to tap.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const narrow = await corners();
+    expect(new Set(narrow.map(([left]) => left)).size).toBe(1);
+    const tops = narrow.map(([, top]) => top);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    expect(new Set(tops).size).toBe(6);
+    const box = await source.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await expect(source).toHaveAccessibleName("View source on GitHub");
+  } finally {
+    await context.close();
+  }
+});
+
+test("the links page says what was chosen, and leads back to the form", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ baseURL: BASE });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    for (const choice of ["10 min", "1", "10 MB"])
+      await page
+        .locator(".seg label", { hasText: new RegExp(`^${choice}$`) })
+        .first()
+        .click();
+    await page
+      .locator("fieldset", { hasText: "Downloads allowed" })
+      .locator("label", { hasText: /^1$/ })
+      .click();
+    await page.locator("button.ask").click();
+    await expect(page.locator(".side .eyebrow")).toHaveText("Your links");
+    await expect(page.locator("h1")).toHaveText(
+      "Ready. Send the first link, keep the second.",
+    );
+    await expect(page.locator(".side .lede")).toHaveText(
+      "Works for 10 minutes · up to 1 file · 10 MB total · 1 download",
+    );
+    await expect(
+      page.getByRole("link", { name: "Ask for more files" }),
+    ).toHaveAttribute("href", "/");
+
+    // With a password, the line says so.
+    const locked = await context.newPage();
+    await locked.goto("/");
+    await locked.locator("#password-on").check();
+    await locked.locator("button.ask").click();
+    await expect(locked.locator(".side .lede")).toHaveText(
+      "Works for 3 days · up to 50 files · 5 GB total · 5 downloads · password on",
+    );
+  } finally {
+    await context.close();
+  }
+});
+
 test("the links page: Share sends only the link to share, the inbox opens in a new tab, the warning comes first", async ({
   browser,
 }) => {
@@ -984,7 +1165,7 @@ test("the links page: Share sends only the link to share, the inbox opens in a n
     const page = await context.newPage();
     await page.goto("/");
     await expect(
-      page.getByText("Post-quantum end-to-end encryption"),
+      page.getByText("Post-quantum, end-to-end encryption"),
     ).toBeVisible();
     await expect(page.getByText("Files allowed")).toBeVisible(); // no click needed
     await expect(page.locator("form details")).toHaveCount(0);

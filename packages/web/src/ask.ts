@@ -20,6 +20,7 @@ import { h, fill, icons } from "./dom.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, copy, page, passwordField, pqMark, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
+import { sourceUrl } from "./product.ts";
 import { qrImage } from "./qrimage.ts";
 import { encodeSecret, saveInbox, savedInboxes } from "./store.ts";
 import { plural, problem, size, timeLeft } from "./words.ts";
@@ -258,7 +259,7 @@ export function askPage(api: Api): void {
   armHumanCheck();
   const keepHint = h("p", { class: "hint" });
   const showKeep = (seconds: number) => {
-    keepHint.textContent = `Files are kept for ${duration(seconds)} after they arrive.`;
+    keepHint.textContent = `Files are kept for ${timeLeft(seconds * 1000)} after they arrive.`;
   };
   showKeep(Math.max(...plan.expiresIn));
   const nameInput = h("input", {
@@ -282,7 +283,7 @@ export function askPage(api: Api): void {
   const said = status();
   const password = passwordSection();
   const submit = button(
-    "Ask for files",
+    "Create my links",
     "main",
     () => {
       form.requestSubmit();
@@ -354,14 +355,9 @@ export function askPage(api: Api): void {
             "Files allowed",
             plan.maxFiles,
             String,
-            h("p", { class: "hint" }, "A folder counts each file in it."),
+            h("p", { class: "hint" }, "Each file in a folder counts."),
           ),
-          choices(
-            "maxBytes",
-            "Size limit, all files together",
-            plan.maxBytes,
-            size,
-          ),
+          choices("maxBytes", "Total size limit", plan.maxBytes, size),
           choices(
             "downloadsPerFile",
             "Downloads allowed",
@@ -372,6 +368,11 @@ export function askPage(api: Api): void {
       ),
     ),
     submit,
+    h(
+      "p",
+      { class: "under-btn" },
+      "You'll get a link to send, and a private link to your inbox.",
+    ),
     said,
     h("p", { class: "note" }, "No account. Nothing to install."),
   );
@@ -451,17 +452,41 @@ export function askPage(api: Api): void {
       h(
         "p",
         { class: "lede" },
-        "Get a link to send to anyone. They can send files or whole folders. Everything is encrypted on their device before it is sent.",
+        "Send a link to anyone. They upload files or whole folders, encrypted on their device first.",
       ),
     ],
     extra: [
+      // What the code makes true (PRODUCT.md, "What it may say"; D63).
       h(
-        "ul",
-        { class: "assure" },
-        h("li", {}, "Encrypted on their device before it is sent"),
-        h("li", {}, "We can't open your files"),
-        h("li", {}, "Deleted automatically after the time you choose"),
-        h("li", {}, "Free and open source"),
+        "dl",
+        { class: "zero" },
+        zero("Zero knowledge", "We can't open your files. Only you can."),
+        zero("Zero login", "No account, no sign-up. Just a link."),
+        zero(
+          "Zero tracking",
+          "No ads, no trackers, no cookies that follow you.",
+        ),
+        zero("Zero installs", "Nothing to download, for you or the sender."),
+        zero(
+          "Zero leftovers",
+          "Files delete themselves after the time you choose.",
+        ),
+        zero(
+          "Zero cost",
+          "Free and ",
+          h(
+            "a",
+            {
+              attrs: {
+                href: sourceUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+              },
+            },
+            "open source",
+          ),
+          ".",
+        ),
       ),
       saved.length > 0 &&
         h(
@@ -470,7 +495,7 @@ export function askPage(api: Api): void {
             class: "saved",
             attrs: { "aria-label": "Your inboxes on this browser" },
           },
-          h("p", { class: "eyebrow" }, "Your inboxes on this browser"),
+          h("p", { class: "eyebrow is-quiet" }, "Your inboxes on this browser"),
           h(
             "ul",
             {},
@@ -492,6 +517,10 @@ export function askPage(api: Api): void {
   });
 }
 
+/** One of the promises on the first page: a title, and a line under it. */
+const zero = (title: string, ...line: (string | HTMLElement)[]) =>
+  h("div", {}, h("dt", {}, title), h("dd", {}, ...line));
+
 export const codeOf = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error
     ? String(error.code)
@@ -500,7 +529,12 @@ export const codeOf = (error: unknown) =>
 function readyPage(
   created: CreatedRequest,
   name: string,
-  choice: { expiresIn: number; maxFiles: number; maxBytes: number },
+  choice: {
+    expiresIn: number;
+    maxFiles: number;
+    maxBytes: number;
+    downloadsPerFile: number;
+  },
   password: string | undefined,
 ): void {
   const origin = location.origin;
@@ -619,18 +653,26 @@ function readyPage(
       : null;
 
   const summary = [
-    name || null,
-    `link works for ${duration(choice.expiresIn)}`,
-    `up to ${plural(choice.maxFiles, "file")}, ${size(choice.maxBytes)} in all`,
+    `Works for ${timeLeft(choice.expiresIn * 1000)}`,
+    `up to ${plural(choice.maxFiles, "file")}`,
+    `${size(choice.maxBytes)} total`,
+    plural(choice.downloadsPerFile, "download"),
+    password !== undefined && "password on",
   ]
-    .filter(Boolean)
+    .filter((item) => item !== false)
+    .map((item) => item.replaceAll(" ", "\u00a0")) // each item on one line
     .join(" · ");
 
   const main = page({
     title: "Your two links",
     side: [
       h("div", { class: "done-mark", attrs: { "aria-hidden": "true" } }),
-      h("h1", { class: "title" }, "You have two links"),
+      h("p", { class: "eyebrow is-quiet" }, "Your links"),
+      h(
+        "h1",
+        { class: "title" },
+        "Ready. Send the first link, keep the second.",
+      ),
       h("p", { class: "lede" }, summary),
     ],
     extra: [
@@ -762,6 +804,16 @@ function readyPage(
           h("span", { class: "vh" }, " (opens in a new tab)"),
           icons.arrow(),
         ),
+      ),
+    ),
+    // A new page, so it asks first while the inbox link is not yet copied (D62).
+    h(
+      "p",
+      { class: "more" },
+      h(
+        "a",
+        { class: "btn-quiet", attrs: { href: "/" } },
+        "Ask for more files",
       ),
     ),
   );

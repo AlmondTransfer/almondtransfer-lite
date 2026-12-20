@@ -29,13 +29,16 @@ the right; on a phone the green part sits above the action.
 
 ### 1. Ask for files (the requester)
 
-- At the top, large: **Post-quantum end-to-end encryption** (also on screen 2).
-- One button: **Ask for files**. Above it, always shown, **Options**:
+- At the top, large: **Post-quantum, end-to-end encryption** (also on screen 2). Beside it, six promises
+  (D63): Zero knowledge, Zero login, Zero tracking, Zero installs, Zero leftovers, Zero cost, each with
+  one line; and at the top of every page, **View source**, GitHub's mark linking to the code.
+- One button: **Create my links**, and under it: *You'll get a link to send, and a private link to your
+  inbox.* Above it, always shown, **Options**:
   - a name ("Q4 receipts") and a short message, both optional;
   - **Link works for**: 10 minutes, 1 hour, 1 day or 3 days (default 3 days). Files are kept for the same
     time after they arrive;
-  - **Files allowed**: 1, 10, 25, 40 or 50 (default 50). A folder counts each file in it;
-  - **Size limit**, all files together: 10 MB, 100 MB, 1 GB or 5 GB (default 5 GB);
+  - **Files allowed**: 1, 10, 25, 40 or 50 (default 50). Each file in a folder counts;
+  - **Total size limit**: 10 MB, 100 MB, 1 GB or 5 GB (default 5 GB);
   - **Downloads allowed**: 1, 2, 3 or 5 (default 5);
   - **Password** (optional, off by default; D53): a switch. On, it suggests a random password of 20
     characters, shown, with a show/hide eye and **Copy**, and how strong it is in plain words. The
@@ -44,7 +47,9 @@ the right; on a phone the green part sits above the action.
 
   The defaults are the maximums, so nobody has to change them. Fixed choices, not free entry:
   fewer mistakes, and the server checks each value against the same list (L7).
-- Then **"You have two links"**, both shown in full, in two boxes that look different:
+- Then **"Ready. Send the first link, keep the second."**, with what was chosen in one line ("Works for
+  3 days · up to 50 files · 5 GB total · 5 downloads", and "password on" with one), both links shown in
+  full in two boxes that look different, and **Ask for more files**, back to the form:
   1. **Link to share**, with **Copy link to share**, **Share** where the device has a share sheet, and
      **QR code**, which shows the link as a QR code to scan with a phone (D42): "They can send files,
      but they can't open anything." Share and the QR code never offer the inbox link.
@@ -124,6 +129,12 @@ sending's time left.
 - On an instance deployed to Cloudflare by `scripts/deploy.ts` only: "Connections to this site and its storage
   also use post-quantum key exchange when your browser supports it" (D61, checked after every deploy).
 - "Files are deleted 3 days after they arrive" (or the time chosen), "or sooner if you delete them."
+- The first page's promises (D63): "Zero knowledge: We can't open your files. Only you can." "Zero login:
+  No account, no sign-up. Just a link." "Zero tracking: No ads, no trackers, no cookies that follow you."
+  (no cookies at all, seen 2026-12-19 on the first page and the check page in three browsers; the bot
+  check is Cloudflare's, named on the privacy page). "Zero installs: Nothing to download, for you or the
+  sender." "Zero leftovers: Files delete themselves after the time you choose." (C6: within minutes.)
+  "Zero cost: Free and open source."
 
 **Must never say:** "military grade", "certified", "compliant", "FIPS validated", "government approved",
 "anonymous", "untraceable", "unhackable", "we verify who sent files", or "zero-knowledge" about metadata.

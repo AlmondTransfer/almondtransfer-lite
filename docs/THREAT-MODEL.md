@@ -44,7 +44,8 @@
   runs only the script whose hash the page names, no third-party scripts (L5). A verifying CLI or browser
   extension can come later.
 - **Metadata is visible to us**: sizes, counts, timing and IP addresses. "Zero-knowledge" is never claimed
-  about metadata.
+  about metadata. The first page's "Zero knowledge", with "We can't open your files. Only you can." under
+  it, is about the files and their names only (operator, 2026-12-19; D63); How it works says what we see.
 - **Anyone with the request link can send files**, and the requester cannot verify which link holder sent
   them. The server alone cannot add files (C9), but it could hide files or regroup them into other
   sendings: which files arrived together is metadata it holds.
