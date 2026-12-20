@@ -110,9 +110,9 @@ jobs:
             docker tag almondtransfer-lite:test "$IMAGE:$version-$arch"
             docker push "$IMAGE:$version-$arch"
           done
+          # Each image carries its source and license as labels (Dockerfile). The list of the two takes no
+          # annotations: docker save keeps Docker's own format, whose lists have none (v1.0.0's first run).
           docker buildx imagetools create \
-            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-only" \
             -t "$IMAGE:$version" -t "$IMAGE:${version%.*}" -t "$IMAGE:${version%%.*}" \
             "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
           docker buildx imagetools inspect "$IMAGE:$version"
