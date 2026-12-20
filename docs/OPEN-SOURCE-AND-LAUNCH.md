@@ -26,14 +26,14 @@
 
 ## Launch checklist
 
-- [ ] almondtransfer.app registered; DNSSEC on; HTTPS (enforced by the `.app` TLD)
+- [x] almondtransfer.app registered; DNSSEC on; HTTPS (enforced by the `.app` TLD); checked 2026-12-19
 - [x] Terms of service, privacy notice and acceptable use policy, in this project's own words (D51, D56)
 - [x] The repository public, so the site's links to the code work, before production (D51, D60)
 - [ ] The Docker image published on ghcr.io, built by CI from release tags, once the repository is public (D52)
 - [ ] An application for a free outside security review sent (D51); the FAQ says none has been done
 - [x] An abuse address, a report button and a takedown runbook (D41, D50, D57)
 - [ ] A security contact, tested
-- [ ] A Cloudflare cost alert and usage limits
+- [x] A Cloudflare cost alert and usage limits (D47)
 - [x] Every limit verified against the deployed API (C5, D58)
 - [ ] The real-device matrix in BROWSERS.md passed
 - [x] "How it works" page: post-quantum, metadata, the JavaScript limit
