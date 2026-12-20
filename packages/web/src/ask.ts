@@ -450,7 +450,8 @@ export function askPage(api: Api): void {
 
   const saved = savedInboxes();
   page({
-    title: "Ask for files",
+    // The tab's words, and the first page's title in search results (D67).
+    title: "Ask for files securely, with post-quantum encryption",
     side: [
       pqMark(),
       h(

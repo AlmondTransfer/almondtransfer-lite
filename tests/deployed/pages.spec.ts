@@ -4,11 +4,12 @@
 //
 // Seen failing on 2026-12-18 against staging as first deployed, before its fix: Cloudflare added its
 // analytics script to the page, in all three engines; and WebKit refused the script and styles when they
-// came back "not modified" (304).
+// came back "not modified" (304). On 2026-12-19, for the page's data (D67): against staging before its
+// pages were drawn (none); and with DEPLOYED_IMAGE=1 against a local server holding a drawn build.
 import { createHash } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { sourceUrl } from "../../packages/web/src/product.ts";
-import { access, accessId, hasOperator, origin, test } from "./page.ts";
+import { access, accessId, isImage, origin, test } from "./page.ts";
 
 /** The browser's complaints: policy violations and failed integrity checks. */
 function complaints(page: Page): string[] {
@@ -33,11 +34,16 @@ test("the page is ours alone, and loads again from the browser's cache", async (
   await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
   const html = (await first?.text()) ?? "";
   const scripts = [...html.matchAll(/<script\b([^>]*)>([^]*?)<\/script>/g)];
-  expect(scripts.map(([, attributes]) => attributes)).toEqual([
-    ' type="module"',
-  ]);
+  // Besides the app's script, a page drawn at deploy describes the app in data no browser runs (D67).
+  const data = ' type="application/ld+json"';
+  expect(scripts.map(([, attributes]) => attributes)).toEqual(
+    isImage ? [' type="module"'] : [data, ' type="module"'],
+  );
+  for (const [, attributes, text] of scripts)
+    if (attributes === data)
+      expect(JSON.parse(text ?? "")).toHaveProperty("@type");
   const hash = createHash("sha384")
-    .update(scripts[0]?.[2] ?? "")
+    .update(scripts.at(-1)?.[2] ?? "")
     .digest("base64");
   expect(html).toContain(`script-src 'sha384-${hash}';`);
   for (const path of ["/how", "/terms", "/privacy", "/"]) {
@@ -91,7 +97,7 @@ test("a private instance is closed to everyone else", async ({ request }) => {
 });
 
 // Seen failing on 2026-12-19: against staging before it had the file (404); and, for the image's side,
-// with DEPLOYED_NO_OPERATOR=1 against a local server holding the file (200 where 404 was expected), and
+// with DEPLOYED_IMAGE=1 (then DEPLOYED_NO_OPERATOR) against a local server holding the file (200 where 404 was expected), and
 // against one without its favicon (the positive control).
 test("an instance that names who runs it says where to report a security problem (RFC 9116), and the image does not", async ({
   request,
@@ -99,7 +105,7 @@ test("an instance that names who runs it says where to report a security problem
   const reply = await request.get(`${origin}/.well-known/security.txt`, {
     headers: access,
   });
-  if (!hasOperator) {
+  if (isImage) {
     expect(reply.status()).toBe(404);
     const icon = await request.get(`${origin}/favicon.svg`, {
       headers: access,

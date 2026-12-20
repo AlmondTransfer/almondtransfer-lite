@@ -18,6 +18,8 @@
   Cache-Control: no-cache, no-transform
 /privacy
   Cache-Control: no-cache, no-transform
+/app
+  Cache-Control: no-cache, no-transform
 /r/*
   Cache-Control: no-cache, no-transform
 /o/*

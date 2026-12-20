@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import {
   cpSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -19,7 +20,7 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Operator } from "./src/operator.ts";
-import { securityUrl, sourceUrl } from "./src/product.ts";
+import { productName, securityUrl, sourceUrl } from "./src/product.ts";
 
 const here = (path: string): string =>
   fileURLToPath(new URL(path, import.meta.url));
@@ -69,8 +70,9 @@ function filled(
   return parts.map((part) => value.get(part) ?? part).join("");
 }
 
-/** The page: the template with the bucket's origin and the check page's, and the script and styles
- * inside it, named by their hashes in its policy. Every placeholder must be there exactly once. */
+/** The page: the template with the bucket's origin and the check page's, the script and styles inside
+ * it, named by their hashes in its policy, and the generic head (GENERIC_HEAD). Every placeholder must be
+ * there exactly once. */
 export function pageFrom(
   template: string,
   bucketOrigin: string | undefined,
@@ -99,8 +101,167 @@ export function pageFrom(
       ["APP_CSS_HASH", hashOf(style)],
       ["APP_CSS", style],
       ["APP_JS", script],
+      ["PAGE_HEAD", GENERIC_HEAD],
     ],
   );
+}
+
+/** What search results and link previews say of a page that is not one of SITE_PAGES: a link's page
+ * among them, which never shows a request's name (D59). */
+export const GENERIC_DESCRIPTION =
+  "Ask for files. Only you can open them. Send a link to anyone: what they send is encrypted on their device first. Free, no account.";
+
+/** The pages anyone may land on: each is drawn into its own file at deploy (prerender.ts), with what
+ * search results say of it, and listed in the sitemap (D67). */
+export const SITE_PAGES: readonly {
+  path: string;
+  file: string;
+  description: string;
+  /** Only on an instance that names who runs it (D56). */
+  operator?: true;
+}[] = [
+  {
+    path: "/",
+    file: "index.html",
+    description:
+      "Ask anyone for files with one link. Files are encrypted on their device, end to end and post-quantum. Only you can open them. Free, open source, no account.",
+  },
+  {
+    path: "/how",
+    file: "how.html",
+    description:
+      "How it works: files are encrypted in the browser with ML-KEM-768 and X25519 together, what our server can see, and what it can't protect against.",
+  },
+  {
+    path: "/faq",
+    file: "faq.html",
+    description:
+      "Answers on post-quantum and end-to-end encryption, who can open files, passwords, how long files are kept, limits, cost, open source and hosting it yourself.",
+  },
+  {
+    path: "/terms",
+    file: "terms.html",
+    description: "The terms for using Almond Transfer Lite.",
+    operator: true,
+  },
+  {
+    path: "/privacy",
+    file: "privacy.html",
+    description:
+      "The privacy notice for Almond Transfer Lite: what is kept, what we can't see, and for how long.",
+    operator: true,
+  },
+];
+
+/** The pages of SITE_PAGES that an instance has. */
+export const sitePages = (withOperator: boolean) =>
+  SITE_PAGES.filter((page) => withOperator || page.operator === undefined);
+
+/** Text for an HTML attribute or element. */
+const escaped = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+
+export interface PageHead {
+  title: string;
+  description: string;
+  /** The instance's origin, for the link preview's image (an absolute address). */
+  origin?: string;
+  /** With the origin, the page's address to cite (canonical). */
+  path?: string;
+  /** What the page is, for search engines (schema.org): data the page never runs. */
+  data?: object;
+}
+
+/** The page's title, description and link preview (Open Graph), and with an origin, its image and
+ * address. */
+export function headFor(head: PageHead): string {
+  const lines = [
+    `<title>${escaped(head.title)}</title>`,
+    `<meta name="description" content="${escaped(head.description)}" />`,
+    `<meta property="og:title" content="${escaped(head.title)}" />`,
+    `<meta property="og:description" content="${escaped(head.description)}" />`,
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:site_name" content="${escaped(productName)}" />`,
+  ];
+  if (head.origin !== undefined) {
+    const origin = originOf(head.origin);
+    lines.push(
+      `<meta property="og:image" content="${origin}/og-image.png" />`,
+      '<meta property="og:image:width" content="1200" />',
+      '<meta property="og:image:height" content="630" />',
+      `<meta property="og:image:alt" content="${escaped(PREVIEW_ALT)}" />`,
+      '<meta name="twitter:card" content="summary_large_image" />',
+    );
+    if (head.path !== undefined) {
+      const address = escaped(new URL(head.path, origin).href);
+      lines.push(
+        `<link rel="canonical" href="${address}" />`,
+        `<meta property="og:url" content="${address}" />`,
+      );
+    }
+  }
+  if (head.data !== undefined)
+    lines.push(
+      `<script type="application/ld+json">${JSON.stringify(head.data).replaceAll("<", "\\u003c")}</script>`,
+    );
+  return lines.join("\n    ");
+}
+
+/** What the link preview's image shows (scripts/images.ts), for those who cannot see it. */
+const PREVIEW_ALT =
+  "Almond Transfer Lite. Post-quantum, end-to-end encryption. Ask for files. Only you can open them. Free, open source, no account.";
+
+/** The head of every page as built, before an instance's own (prerender.ts, writeSiteFiles). */
+export const GENERIC_HEAD = headFor({
+  title: productName,
+  description: GENERIC_DESCRIPTION,
+});
+/** What follows the head in index.html. An instance's head starts as the generic one does, so the
+ * generic one is found with what follows it, and a page is given its own head once only. */
+const AFTER_HEAD = '\n    <meta name="theme-color"';
+
+/** `page`, built with the generic head, with `head` in its place. */
+export const withHead = (page: string, head: string): string =>
+  replacedOnce(
+    page,
+    GENERIC_HEAD + AFTER_HEAD,
+    head + AFTER_HEAD,
+    "the generic head",
+  );
+
+/** What the first page is, for search engines (schema.org), in the words the product may use
+ * (PRODUCT.md, "What it may say"). */
+export function appData(appOrigin: string): object {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: productName,
+    url: `${originOf(appOrigin)}/`,
+    description: SITE_PAGES[0]?.description,
+    applicationCategory: "SecurityApplication",
+    operatingSystem: "Any, in a web browser",
+    browserRequirements: "Requires JavaScript",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    license: "https://www.gnu.org/licenses/agpl-3.0.html",
+    sameAs: [sourceUrl],
+    creator: {
+      "@type": "Organization",
+      name: "Almond Transfer",
+      url: "https://almondtransfer.com",
+    },
+    featureList: [
+      "End-to-end encryption",
+      "Post-quantum: ML-KEM-768 with X25519 (hybrid)",
+      "No account",
+      "Files delete themselves after the time chosen",
+      "Free and open source",
+    ],
+  };
 }
 
 /** Cloudflare's script for the check, loaded from where Cloudflare says, as it changes (D54). */
@@ -230,6 +391,10 @@ export async function buildApp(
   const style = readFileSync(here("app.css"), "utf8");
   cpSync(here("fonts"), join(out, "fonts"), { recursive: true });
   cpSync(here("favicon.svg"), join(out, "favicon.svg"));
+  // The icons and the link preview's image (scripts/images.ts), and the manifest, at the site's root.
+  for (const file of readdirSync(here("images")))
+    cpSync(join(here("images"), file), join(out, file));
+  cpSync(here("site.webmanifest"), join(out, "site.webmanifest"));
   // The pages' headers on Workers static assets; the Node server sets the same ones itself (node.ts).
   cpSync(here("_headers"), join(out, "_headers"));
   const page = pageFrom(
@@ -240,6 +405,9 @@ export async function buildApp(
     checkOrigin,
   );
   writeFileSync(join(out, "index.html"), page);
+  // The page for every address that is not drawn into a file of its own at deploy (prerender.ts): a
+  // link's page, Report abuse, and all of them in a build that is not prerendered.
+  writeFileSync(join(out, "app.html"), page);
 }
 
 /** Days from the build to security.txt's Expires: RFC 9116 recommends less than a year, so an instance
@@ -276,6 +444,121 @@ export function writeSecurityTxt(
   writeFileSync(
     join(out, ".well-known", "security.txt"),
     securityTxtFor(appOrigin, now),
+  );
+}
+
+/** robots.txt: every page may be read, by search engines and AI tools alike (D67). A link's page is
+ * still never listed: its own header says so (X-Robots-Tag, D59), which a crawler must be let in to read. */
+export function robotsTxtFor(appOrigin: string): string {
+  return [
+    "User-agent: *",
+    "Content-Signal: search=yes, ai-input=yes, ai-train=yes",
+    "Allow: /",
+    "",
+    `Sitemap: ${originOf(appOrigin)}/sitemap.xml`,
+    "",
+  ].join("\n");
+}
+
+/** The sitemap: the instance's pages (SITE_PAGES), as of `now`. */
+export function sitemapFor(
+  appOrigin: string,
+  withOperator: boolean,
+  now: Date,
+): string {
+  const origin = originOf(appOrigin);
+  const day = now.toISOString().slice(0, 10);
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...sitePages(withOperator).map(
+      (page) =>
+        `  <url><loc>${escaped(new URL(page.path, origin).href)}</loc><lastmod>${day}</lastmod></url>`,
+    ),
+    "</urlset>",
+    "",
+  ].join("\n");
+}
+
+/** llms.txt (llmstxt.org): what the service is, in a few lines an AI tool can read, with the pages and
+ * the documents that say more. Only what the product may say (PRODUCT.md). */
+export function llmsTxtFor(appOrigin: string, withOperator: boolean): string {
+  const origin = originOf(appOrigin);
+  const doc = (name: string) => `${sourceUrl}/blob/main/docs/${name}`;
+  return [
+    `# ${productName}`,
+    "",
+    "> A free, open-source web app for asking for files. You send a link; anyone who has it can send you files, which are encrypted on their device, end to end and post-quantum, before they leave it. Only you can open them. No account. Files delete themselves after the time you choose.",
+    "",
+    "The encryption is hybrid, ML-KEM-768 with X25519, in the age file format, and runs in the browser. The server stores only encrypted files and never has a key that opens them. It does see file sizes, counts, timing and IP addresses. Made by Almond Transfer (https://almondtransfer.com). Licence: AGPL-3.0.",
+    "",
+    "## Pages",
+    "",
+    `- [Ask for files](${origin}/): make a link to send, and a private link to your inbox`,
+    `- [How it works](${origin}/how): the encryption, what the server can see, and what it can't protect against`,
+    `- [Frequently asked questions](${origin}/faq): passwords, how long files are kept, limits, cost, hosting it yourself`,
+    "",
+    "## Code and design",
+    "",
+    `- [Source code](${sourceUrl}): AGPL-3.0, TypeScript`,
+    `- [Cryptography](${doc("CRYPTO.md")}): the choices, and the tests against published vectors`,
+    `- [File format](${doc("FORMAT.md")}): keys, links and files`,
+    `- [Threat model](${doc("THREAT-MODEL.md")}): what it protects, and what it does not`,
+    `- [Host it yourself](${doc("SELF-HOSTING.md")}): one Docker container`,
+    ...(withOperator
+      ? [
+          "",
+          "## Optional",
+          "",
+          `- [Terms](${origin}/terms)`,
+          `- [Privacy notice](${origin}/privacy)`,
+        ]
+      : []),
+    "",
+  ].join("\n");
+}
+
+/** `text` with `part` replaced by `by`, where `part` must be there exactly once. */
+export function replacedOnce(
+  text: string,
+  part: string,
+  by: string,
+  what: string,
+): string {
+  const pieces = text.split(part);
+  if (pieces.length !== 2)
+    throw new Error(`build: ${what} is not in the page exactly once`);
+  return pieces.join(by);
+}
+
+/** The instance's own files, from its address (D65, D67): robots.txt, the sitemap, llms.txt, and with
+ * an operator security.txt; and app.html, the page of every link, given the link preview's image. Run
+ * after prerender.ts, which starts from app.html as built. */
+export function writeSiteFiles(
+  out: string,
+  appOrigin: string,
+  operator: Operator | undefined,
+  now = new Date(),
+): void {
+  const withOperator = operator !== undefined;
+  writeFileSync(join(out, "robots.txt"), robotsTxtFor(appOrigin));
+  writeFileSync(
+    join(out, "sitemap.xml"),
+    sitemapFor(appOrigin, withOperator, now),
+  );
+  writeFileSync(join(out, "llms.txt"), llmsTxtFor(appOrigin, withOperator));
+  if (withOperator) writeSecurityTxt(out, appOrigin, now);
+  const app = join(out, "app.html");
+  writeFileSync(
+    app,
+    withHead(
+      readFileSync(app, "utf8"),
+      headFor({
+        title: productName,
+        description: GENERIC_DESCRIPTION,
+        origin: appOrigin,
+      }),
+    ),
   );
 }
 

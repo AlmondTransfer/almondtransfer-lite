@@ -8,7 +8,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { handle, type Deps } from "./api.ts";
-import { isLinkPage, isPage } from "./pages.ts";
+import { isLinkPage, isPage, pageFile } from "./pages.ts";
 import { UNKNOWN_VISITOR } from "./rate.ts";
 
 const types: Record<string, string> = {
@@ -20,6 +20,8 @@ const types: Record<string, string> = {
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml",
+  ".webmanifest": "application/manifest+json",
 };
 
 // The same headers as packages/web/_headers, which Workers static assets apply.
@@ -156,7 +158,8 @@ export function nodeHandler(
         root &&
         ((await staticFile(root, pathname)) ??
           (isPage(pathname)
-            ? await staticFile(root, "/index.html")
+            ? ((await staticFile(root, `${pageFile(pathname)}.html`)) ??
+              (await staticFile(root, "/app.html")))
             : undefined));
       if (!file) {
         out.writeHead(404, { ...pageHeaders, "content-type": types[".txt"] });
@@ -172,9 +175,7 @@ export function nodeHandler(
         ...(isLinkPage(pathname) && { "x-robots-tag": "noindex" }),
         etag,
         "cache-control":
-          file === join(root, "index.html")
-            ? "no-cache, no-transform"
-            : "no-cache",
+          extname(file) === ".html" ? "no-cache, no-transform" : "no-cache",
       };
       if (message.headers["if-none-match"] === etag) {
         out.writeHead(304, headers).end();

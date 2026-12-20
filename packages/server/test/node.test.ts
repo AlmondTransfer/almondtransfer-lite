@@ -14,6 +14,9 @@
 // - "the app's own pages": on 2026-12-18, with /report left out of pages.ts, it answered 404.
 // - "the app's own pages": on 2026-12-18, with every path without an extension drawn from index.html
 //   (this test failed, and so did "nothing outside"); with no page drawn from it, at /how.
+// - "the app's own pages": on 2026-12-19, with /how answered from app.html though how.html was there;
+//   with the pages without a file of their own answered from index.html; and with a drawn page cached
+//   as other files are.
 // - "each API call is counted": on 2026-12-18, with X-Forwarded-For believed without TRUST_PROXY; and
 //   with it never believed.
 // - "the bot check's page": on 2026-12-18, with the check page served for every host; and with the
@@ -33,6 +36,9 @@ const top = mkdtempSync(join(tmpdir(), "almond-node-test-"));
 const pages = join(top, "dist");
 mkdirSync(join(pages, "assets"), { recursive: true });
 writeFileSync(join(pages, "index.html"), "<!doctype html><title>home</title>");
+// The page every address without a file of its own is drawn from, and one drawn at deploy (D67).
+writeFileSync(join(pages, "app.html"), "<!doctype html><title>app</title>");
+writeFileSync(join(pages, "how.html"), "<!doctype html><title>how</title>");
 writeFileSync(join(pages, "app.js"), "console.log(1);");
 writeFileSync(join(pages, "assets", "a b.txt"), "spaced");
 writeFileSync(join(pages, "_headers"), "/*\n  X-SETTINGS-NOT-A-PAGE: 1\n");
@@ -143,7 +149,7 @@ test("the built pages are served with their types and safe headers", async () =>
   assert.equal(home.headers["strict-transport-security"], "max-age=31536000");
 });
 
-test("the app's own pages are drawn from index.html, and nothing else is", async () => {
+test("the app's own pages are answered from their own files, or else app.html, and nothing else is", async () => {
   const id = "AbCdEfGhIjKlMnOpQrSt_-";
   for (const path of [
     "/how",
@@ -157,7 +163,11 @@ test("the app's own pages are drawn from index.html, and nothing else is", async
     const page = await raw("GET", path);
     assert.equal(page.status, 200, path);
     assert.equal(page.headers["cache-control"], "no-cache, no-transform", path);
-    assert.equal(page.text, "<!doctype html><title>home</title>", path);
+    assert.equal(
+      page.text,
+      `<!doctype html><title>${path === "/how" ? "how" : "app"}</title>`,
+      path,
+    );
     assert.equal(
       page.headers["content-security-policy"],
       "frame-ancestors 'none'",

@@ -16,6 +16,8 @@
 // (example.com). Its secret, TURNSTILE_SECRET, goes in the secrets file. And optionally operator, who
 // runs the instance, for its terms and privacy notice (D56): name, law, privacy and abuse (addresses);
 // it needs alert_from and alert_to. Such an instance also gets a security.txt (D65).
+// The pages anyone may land on are drawn into their own files in Playwright's Chromium (D67), which must
+// be installed (pnpm exec playwright install chromium).
 // CLOUDFLARE_API_TOKEN must be set, except for --dry-run. --secrets-file is a JSON file with
 // S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, and with the bot check TURNSTILE_SECRET, kept outside this
 // repository; Cloudflare keeps the secrets once uploaded, so later deploys need not send them again. The
@@ -31,8 +33,9 @@ import {
   buildApp,
   buildCheck,
   operatorFrom,
-  writeSecurityTxt,
+  writeSiteFiles,
 } from "../packages/web/build.ts";
+import { prerender } from "../packages/web/prerender.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -227,8 +230,15 @@ await buildApp(
   true,
 );
 console.log(`deploy: built the pages for ${output("s3_endpoint")}`);
-// An instance that names who runs it says where to report a security problem (D65).
-if (operator) writeSecurityTxt("packages/web/dist", `https://${hostname}`);
+// The pages anyone may land on, drawn into their own files, and the instance's own files: robots.txt,
+// the sitemap, llms.txt and, with an operator, security.txt (D65, D67). Needs Playwright's Chromium.
+await prerender(
+  "packages/web/dist",
+  `https://${hostname}`,
+  operator !== undefined,
+);
+writeSiteFiles("packages/web/dist", `https://${hostname}`, operator);
+console.log("deploy: drew the pages, and wrote the site's own files");
 if (check) {
   await buildCheck(
     "packages/web/dist-check",

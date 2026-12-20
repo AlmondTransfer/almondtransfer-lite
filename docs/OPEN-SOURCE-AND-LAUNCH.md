@@ -36,5 +36,6 @@
 - [x] A Cloudflare cost alert and usage limits (D47)
 - [x] Every limit verified against the deployed API (C5, D58)
 - [ ] The real-device matrix in BROWSERS.md passed
+- [ ] Search Console and Bing Webmaster Tools: the domain verified, `sitemap.xml` submitted (D67)
 - [x] "How it works" page: post-quantum, metadata, the JavaScript limit
 - [x] Footer "By Almond Transfer" linking to almondtransfer.com

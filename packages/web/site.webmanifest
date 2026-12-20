@@ -1,0 +1,20 @@
+{
+  "name": "Almond Transfer Lite",
+  "short_name": "Almond Lite",
+  "description": "Ask for files. Only you can open them. Post-quantum, end-to-end encryption.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#F8F7F2",
+  "theme_color": "#102E25",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

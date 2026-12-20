@@ -6,7 +6,8 @@
 // (transfer-test/), so that the page loads from a server as the app does: Chromium treats a page that Playwright makes up as public, and
 // refuses its requests to a bucket on this machine (Local Network Access).
 //
-// A second server runs the app with the bot check on (D54), built for it, with Cloudflare's test keys:
+// A second server runs the app as a deploy builds it, with the bot check on (D54) and its pages drawn
+// into their own files (D67), with Cloudflare's test keys:
 // its check page is served to requests for localhost, another origin on the same server. A second check
 // page, with the test sitekey that always fails, is built for tests to serve in its place.
 import { spawnSync } from "node:child_process";
@@ -16,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
 import { buildApp, buildCheck } from "../packages/web/build.ts";
+import { prerender } from "../packages/web/prerender.ts";
 import { OPERATOR } from "../tests/browser/operator.ts";
 import { startGarage } from "./garage.ts";
 
@@ -41,6 +43,8 @@ try {
     OPERATOR,
     true,
   );
+  // Its pages anyone may land on drawn into their own files, as a deploy draws them (D67).
+  await prerender(join(checked, "app"), CHECKED, true);
   await buildCheck(join(checked, "check"), CHECKED, PASSES);
   await buildCheck(join(checked, "check-fails"), CHECKED, FAILS);
   mkdirSync(join(pages, "transfer-test"));

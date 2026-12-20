@@ -187,8 +187,10 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 - **One page, eight screens**, chosen from the address by `packages/web/src/main.ts`: `/` (ask), `/r/<id>`
   (send), `/o/<id>` (inbox), `/how`, `/faq` (questions), `/report` (report abuse), and `/terms` and
   `/privacy` on an instance that names its operator (D56). TypeScript and plain DOM, no framework (D34). Both servers
-  answer these with `index.html` and nothing else unknown (`packages/server/src/pages.ts`); on Workers,
-  they run the Worker, which fetches the page from the static assets.
+  answer these and nothing else unknown (`packages/server/src/pages.ts`): `/how`, `/faq`, `/terms` and
+  `/privacy` from their own file when the deploy drew one (D67), and every other page from `app.html`,
+  the page with nothing drawn; on Workers, they run the Worker, which fetches the file from the static
+  assets. `/` is `index.html`.
 - **Nothing is parsed as HTML.** Names and messages come from strangers, so every text is set as text.
   ESLint refuses HTML and code sinks in `packages/*/src`, and the page's policy refuses them in the
   browser (Trusted Types).
@@ -206,10 +208,23 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 - **Headers** (`packages/web/_headers`; the Node server sets the same): `nosniff`, no referrer,
   `frame-ancestors 'none'`, `Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` that turns
   off camera, microphone, location, payment and USB, and HSTS.
-- **Search engines** (D59): the page's head has a description and link-preview tags, in the home page's
-  words, and each page sets its own title. A request link's or an inbox link's page is sent with
-  `X-Robots-Tag: noindex`, by the Worker and by the Node server, so a link posted in public is not listed
-  with what its page shows. No `robots.txt` and no sitemap.
+- **Search engines and AI tools** (D59, D67): `scripts/deploy.ts` draws the pages anyone may land on
+  (the home page, How it works, the FAQ, and the terms and privacy notice on an instance that names its
+  operator) into their own files, in Chromium (`packages/web/prerender.ts`), so a reader that runs no
+  script finds the words a browser shows; the script draws the page again as it starts. Each drawn page
+  has its own title, description, address (`canonical`) and link preview (`og-image.png`), and the home
+  page describes the app in schema.org data (`application/ld+json`, which no browser runs, so the policy
+  needs no hash for it). A link's page and Report abuse are `app.html`: nothing drawn, so a request's
+  name or message is never in a file. The deploy also writes `robots.txt` (everything may be read, with
+  Content Signals saying so for search, AI answers and AI training), `sitemap.xml`, and `llms.txt` (a
+  plain summary for AI tools, linking the design documents), each with the instance's address. A request
+  link's or an inbox link's page is sent with `X-Robots-Tag: noindex`, by the Worker and by the Node
+  server, so a link posted in public is not listed with what its page shows. The image draws nothing and
+  has none of these files: it does not know its address when it is built.
+- **Icons**: `favicon.svg`, and, drawn from it by `scripts/images.ts` and committed in
+  `packages/web/images/`, `favicon.ico` (16, 32 and 48 pixels), `apple-touch-icon.png`, the icons
+  `site.webmanifest` names, and the link preview. The manifest says `display: browser`: an iPhone keeps
+  a home-screen app's storage apart from Safari's, which would separate a requester from their inbox.
 - **security.txt** (RFC 9116; D65): an instance that names who runs it gets `/.well-known/security.txt`,
   written by `scripts/deploy.ts` (`writeSecurityTxt` in `build.ts`). It points to the repository's private
   reporting, as `SECURITY.md` does, and expires 364 days after the deploy. The image has none.
@@ -297,8 +312,9 @@ starts, as the unprivileged `node` user:
   `publicEndpoint` in `storage.ts`), which passes the Host header on.
 
 If any of the three stops, the container stops and Docker starts it again. Everything kept is in `/data`.
-The image's page is built with the placeholder bucket address `https://bucket.invalid`; at start the
-real address replaces it in the page's policy, the only change, and the script's hash is unchanged. With
+The image's pages (`index.html` and `app.html`) are built with the placeholder bucket address
+`https://bucket.invalid`; at start the real address replaces it in each page's policy, the only change,
+and the script's hash is unchanged. With
 `S3_ENDPOINT` and the other `S3_*` settings, it uses that bucket instead and runs no Garage; the bucket's
 rules are then its operator's to set (`node selfhost/setup.ts bucket` when its keys may).
 **The image has no bot check** (D54): it would need a Turnstile account and a third hostname. Its

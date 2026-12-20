@@ -106,6 +106,9 @@ docker compose run --rm -e APP_ORIGIN=https://example.com almondtransfer node se
   Cloudflare Turnstile. This image does not: it limits how often each visitor can ask instead (`PLAN`).
 - **Logs** hold no visitor's address: the app logs each call's method, path and status, the storage only
   its warnings, and the HTTPS server no requests.
+- **Search engines**: the image's pages are drawn by their script, so a search engine that runs none
+  sees only their title and description; it has no `robots.txt`, sitemap or `llms.txt`, which need the site's address.
+  The hosted service draws them at deploy (`scripts/deploy.ts`).
 - **Without the published image**, build it from the code and start it the same way:
 
   ```sh

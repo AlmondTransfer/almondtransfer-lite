@@ -10,6 +10,8 @@
 !packages/web/index.html
 !packages/web/app.css
 !packages/web/favicon.svg
+!packages/web/images/
+!packages/web/site.webmanifest
 !packages/web/_headers
 !packages/web/fonts/
 !selfhost/*.ts

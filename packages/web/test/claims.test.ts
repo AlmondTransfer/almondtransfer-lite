@@ -1,11 +1,34 @@
-// The built app says only what the code makes true (L6; PRODUCT.md, "What it may say").
+// The built app, and what search engines and AI tools are told of it, say only what the code makes true
+// (L6; PRODUCT.md, "What it may say").
 //
 // Seen failing on 2026-12-18 with "military grade" added to how.ts and the app rebuilt. On 2026-12-19,
 // with "Zero knowledge" added to how.ts as well, and, separately, with the first page's line under it
-// changed to "We see nothing.".
+// changed to "We see nothing.". On 2026-12-19, "what search engines are told": with "certified" added
+// to the FAQ's description in build.ts, and with "anonymous" added to llms.txt's summary.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import {
+  SITE_PAGES,
+  appData,
+  headFor,
+  llmsTxtFor,
+  robotsTxtFor,
+} from "../build.ts";
+
+const FORBIDDEN = [
+  "military grade",
+  "military-grade",
+  "certified",
+  "compliant",
+  "fips",
+  "government approved",
+  "anonymous",
+  "untraceable",
+  "unhackable",
+  "we verify who",
+  "zero-knowledge",
+];
 
 // The page holds the app's script and styles (D49), so it holds every word the app can say.
 const built = readFileSync(
@@ -24,20 +47,37 @@ test("the app never makes a claim PRODUCT.md forbids", () => {
       built.includes(allowed),
       `"${allowed}" not found: is the build there?`,
     );
-  for (const forbidden of [
-    "military grade",
-    "military-grade",
-    "certified",
-    "compliant",
-    "fips",
-    "government approved",
-    "anonymous",
-    "untraceable",
-    "unhackable",
-    "we verify who",
-    "zero-knowledge",
-  ])
+  for (const forbidden of FORBIDDEN)
     assert.ok(!built.includes(forbidden), `the app says "${forbidden}"`);
+});
+
+test("what search engines and AI tools are told makes no claim PRODUCT.md forbids", () => {
+  const origin = "https://example.app";
+  const told = [
+    ...SITE_PAGES.map((page) =>
+      headFor({
+        title: page.path,
+        description: page.description,
+        origin,
+        path: page.path,
+      }),
+    ),
+    JSON.stringify(appData(origin)),
+    llmsTxtFor(origin, true),
+    robotsTxtFor(origin),
+  ]
+    .join("\n")
+    .toLowerCase();
+  // Positive controls: the scan reads each of them.
+  for (const allowed of [
+    "ml-kem-768 and x25519 together", // How it works' description
+    "post-quantum: ml-kem-768 with x25519 (hybrid)", // the structured data
+    "in the age file format", // llms.txt
+    "og:image:alt", // the link preview
+  ])
+    assert.ok(told.includes(allowed), `"${allowed}" not found`);
+  for (const forbidden of FORBIDDEN)
+    assert.ok(!told.includes(forbidden), `they are told "${forbidden}"`);
 });
 
 test('the app says "Zero knowledge" once, about the files only (D63)', () => {

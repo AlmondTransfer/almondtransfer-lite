@@ -31,9 +31,10 @@ export const checkToken = process.env["DEPLOYED_CHECK_TOKEN"];
 export const withCheck = <T extends object>(options: T) =>
   checkToken === undefined ? options : { ...options, check: checkToken };
 
-/** Whether the instance names who runs it (D56), as scripts/deploy.ts builds it from the instance's
- * settings; the self-hosting image names no one (scripts/test-compose.ts sets DEPLOYED_NO_OPERATOR). */
-export const hasOperator = process.env["DEPLOYED_NO_OPERATOR"] !== "1";
+/** Whether the instance is the self-hosting image (scripts/test-compose.ts sets DEPLOYED_IMAGE), not one
+ * scripts/deploy.ts built: the image names no one who runs it (D56), and its pages are not drawn at
+ * deploy, so it has no security.txt, sitemap or llms.txt (D65, D67). */
+export const isImage = process.env["DEPLOYED_IMAGE"] === "1";
 
 /** An instance kept private behind Cloudflare Access (D55) lets the tests in by a service token. Its
  * headers go to the instance's origin only: not to its bucket, its check page or anywhere else. */

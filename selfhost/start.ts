@@ -9,7 +9,7 @@
 //                  other https addresses than DOMAIN's, such as https://localhost:8443 for a test
 // Everything kept is in /data: the database, the keys, the files and the certificates.
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   BUCKET,
   GARAGE_REGION,
@@ -62,17 +62,23 @@ function domain(): string {
   return value;
 }
 
-/** The page, its policy naming `bucket`: the only change to what the image was built with. */
+/** The pages (index.html and app.html), their policy naming `bucket`: the only change to what the image
+ * was built with. */
 function servePages(bucket: string): void {
   cpSync(PAGES, SERVED, { recursive: true });
-  const page = readFileSync(`${PAGES}/index.html`, "utf8");
-  const parts = page.split(PLACEHOLDER);
-  if (
-    parts.length !== 2 ||
-    !page.includes(`connect-src 'self' ${PLACEHOLDER};`)
-  )
-    fail("the image's page is not as built: rebuild the image");
-  writeFileSync(`${SERVED}/index.html`, parts.join(bucket));
+  const pages = readdirSync(PAGES).filter((file) => file.endsWith(".html"));
+  if (!pages.includes("index.html") || !pages.includes("app.html"))
+    fail("the image's pages are not as built: rebuild the image");
+  for (const file of pages) {
+    const page = readFileSync(`${PAGES}/${file}`, "utf8");
+    const parts = page.split(PLACEHOLDER);
+    if (
+      parts.length !== 2 ||
+      !page.includes(`connect-src 'self' ${PLACEHOLDER};`)
+    )
+      fail("the image's pages are not as built: rebuild the image");
+    writeFileSync(`${SERVED}/${file}`, parts.join(bucket));
+  }
 }
 
 const children: ChildProcess[] = [];

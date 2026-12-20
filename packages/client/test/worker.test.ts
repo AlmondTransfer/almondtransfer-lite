@@ -17,7 +17,9 @@
 // - "counts each visitor": with the Worker ignoring CF-Connecting-IP (another address was refused); and
 //   with no limiter (no refusal).
 // - "the pages": on 2026-12-19, with the Worker not marking link pages noindex; with every page marked;
-//   and with the page's description left out.
+//   and with the page's description left out. Then, with /app's rule left out of _headers (the pages
+//   got Workers' own Cache-Control); and with no fallback to app.html for a page not drawn at deploy
+//   (/how answered 404).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -136,7 +138,8 @@ test("the pages are served with the same safe headers as on Node", async () => {
     /application\/json/,
   );
   await missing.body?.cancel();
-  // The app's own pages are index.html, with the same headers; any other unknown path is not.
+  // The app's own pages are app.html in a build not drawn at deploy (D67), with the same headers; any
+  // other unknown path is not.
   const id = "AbCdEfGhIjKlMnOpQrSt_-";
   for (const path of [
     "/how",

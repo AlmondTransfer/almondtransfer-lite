@@ -32,3 +32,7 @@ written in words beside it.
 - Short copy. Say the thing and stop.
 - No stock photos and no padlock clip-art. Icons only on controls, and **GitHub's mark**, as GitHub
   publishes it (github.com/logos), in one colour, beside "View source": people know it faster than words.
+- **The app's icon** (`packages/web/favicon.svg`): a lime A on Almond Green, drawn as a shape, not set in
+  a font, so it is the same everywhere. `scripts/images.ts` draws the other sizes from it.
+- **The link preview** (`og-image.png`, 1200 by 630): the home page's band, wordmark, badge and heading,
+  and "Free · Open source · No account". No address on it, so every instance can use it.

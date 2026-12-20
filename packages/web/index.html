@@ -5,21 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'APP_JS_HASH'; style-src 'APP_CSS_HASH'; font-src 'self'; img-src 'self'; connect-src 'self' BUCKET_ORIGIN; frame-src CHECK_ORIGIN; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+      content="default-src 'none'; script-src 'APP_JS_HASH'; style-src 'APP_CSS_HASH'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' BUCKET_ORIGIN; frame-src CHECK_ORIGIN; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>Almond Transfer Lite</title>
-    <meta
-      name="description"
-      content="Ask for files. Only you can open them. Send a link to anyone: what they send is encrypted on their device first. Free, no account."
-    />
-    <meta property="og:title" content="Almond Transfer Lite" />
-    <meta
-      property="og:description"
-      content="Ask for files. Only you can open them. Send a link to anyone: what they send is encrypted on their device first. Free, no account."
-    />
-    <meta property="og:type" content="website" />
+    PAGE_HEAD
+    <meta name="theme-color" content="#102E25" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <style>APP_CSS</style>
     <script type="module">APP_JS</script>
   </head>

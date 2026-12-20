@@ -12,9 +12,18 @@
 //   line break accepted in a name.
 // Seen failing on 2026-12-19:
 // - "security.txt": with an http origin accepted; and with Expires a year after the day, not a day less.
+// - "the head": with the title not escaped; and with "<" left as it is in the structured data.
+// - "the instance's files": with the sitemap listing the terms without an operator; and with
+//   writeSiteFiles writing app.html's head whether or not the generic one was there.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -24,8 +33,15 @@ import {
   checkPageFrom,
   operatorFrom,
   pageFrom,
+  GENERIC_HEAD,
+  SITE_PAGES,
+  headFor,
+  llmsTxtFor,
+  robotsTxtFor,
   securityTxtFor,
+  sitemapFor,
   writeSecurityTxt,
+  writeSiteFiles,
 } from "../build.ts";
 
 const template = readFileSync(
@@ -250,6 +266,95 @@ test("security.txt says to report privately through the repository, and expires 
       readFileSync(join(out, ".well-known", "security.txt"), "utf8"),
       expected,
     );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the head: the generic one names no address; an instance's adds the preview image, a page's its address", () => {
+  assert.ok(pageFrom(template, undefined, "s", "c").includes(GENERIC_HEAD));
+  for (const absent of ["og:image", "canonical", "og:url", "ld+json"])
+    assert.ok(!GENERIC_HEAD.includes(absent), absent);
+  const page = headFor({
+    title: 'A "title" <b>&',
+    description: "d",
+    origin: "https://example.app/x",
+    path: "/how",
+    data: { text: "</script><script>alert(1)</script>" },
+  });
+  assert.ok(page.includes("<title>A &quot;title&quot; &lt;b&gt;&amp;</title>"));
+  for (const present of [
+    '<meta property="og:image" content="https://example.app/og-image.png" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+    '<link rel="canonical" href="https://example.app/how" />',
+    '<meta property="og:url" content="https://example.app/how" />',
+  ])
+    assert.ok(page.includes(present), present);
+  const data = /<script type="application\/ld\+json">([^]*?)<\/script>/.exec(
+    page,
+  )?.[1];
+  assert.deepEqual(JSON.parse(data ?? ""), {
+    text: "</script><script>alert(1)</script>",
+  });
+  assert.equal(page.split("</script>").length, 2, "one script element ends");
+  for (const site of SITE_PAGES)
+    assert.ok(site.description.length <= 160, site.path); // search results show about 160
+});
+
+test("the instance's files: robots.txt lets every page be read, the sitemap and llms.txt list the instance's pages", () => {
+  assert.equal(
+    robotsTxtFor("https://example.app"),
+    "User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\nSitemap: https://example.app/sitemap.xml\n",
+  );
+  const now = new Date("2026-12-19T15:30:00Z");
+  const locs = (xml: string) =>
+    [...xml.matchAll(/<loc>([^<]*)<\/loc><lastmod>2026-12-19<\/lastmod>/g)].map(
+      ([, loc]) => loc,
+    );
+  const all = [
+    "https://example.app/",
+    "https://example.app/how",
+    "https://example.app/faq",
+    "https://example.app/terms",
+    "https://example.app/privacy",
+  ];
+  assert.deepEqual(locs(sitemapFor("https://example.app", true, now)), all);
+  assert.deepEqual(
+    locs(sitemapFor("https://example.app", false, now)),
+    all.slice(0, 3),
+  );
+  assert.ok(
+    llmsTxtFor("https://example.app", true).startsWith(
+      "# Almond Transfer Lite\n\n> ",
+    ),
+  );
+  assert.ok(
+    llmsTxtFor("https://example.app", true).includes(
+      "(https://example.app/terms)",
+    ),
+  );
+  assert.ok(
+    llmsTxtFor("https://example.app", false).includes(
+      "(https://example.app/how)",
+    ),
+  ); // positive control
+  assert.ok(!llmsTxtFor("https://example.app", false).includes("/terms"));
+
+  const out = join(tmpdir(), `site-files-${String(process.pid)}`);
+  try {
+    mkdirSync(out, { recursive: true });
+    const app = join(out, "app.html");
+    writeFileSync(app, pageFrom(template, undefined, "s", "c"));
+    writeSiteFiles(out, "https://example.app", undefined, now);
+    for (const file of ["robots.txt", "sitemap.xml", "llms.txt"])
+      assert.ok(existsSync(join(out, file)), file);
+    assert.ok(!existsSync(join(out, ".well-known", "security.txt")));
+    const page = readFileSync(app, "utf8");
+    assert.equal(page.split('property="og:image"').length, 2);
+    assert.ok(!page.includes("canonical")); // a link's page has no address to cite
+    assert.throws(() => {
+      writeSiteFiles(out, "https://example.app", undefined, now);
+    }, /the generic head is not in the page exactly once/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

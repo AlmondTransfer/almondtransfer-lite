@@ -1,7 +1,7 @@
 // The app on Cloudflare Workers: the API under /api/, with D1 for metadata and R2 through its S3 API.
 // The built pages are Workers static assets, served without running this code (wrangler.jsonc), except
-// the app's own pages, which this code answers with index.html (pages.ts). The headers are in
-// packages/web/_headers. Settings come from the Worker's variables and secrets:
+// the app's own pages, which this code answers from their own files or app.html (pages.ts). The headers
+// are in packages/web/_headers, by the address asked of the assets. Settings come from the Worker's variables and secrets:
 //   S3_ENDPOINT, S3_REGION, S3_BUCKET (variables); S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY (secrets);
 //   optionally ALERTS, an email-sending binding, with ALERT_FROM and ALERT_TO (variables), for the
 //   safeguards' alerts (safeguards.ts). Without them, alerts are logged. RATE_API, RATE_ASK, RATE_FILE
@@ -14,7 +14,7 @@
 import { handle, type Deps } from "./api.ts";
 import { d1Sql, type D1Database } from "./d1.ts";
 import { humanCheck } from "./human.ts";
-import { isLinkPage, isPage } from "./pages.ts";
+import { isLinkPage, isPage, pageFile } from "./pages.ts";
 import { planWith } from "./plan.ts";
 import { s3Storage } from "./storage.ts";
 import { UNKNOWN_VISITOR, type Limiter, type RateKind } from "./rate.ts";
@@ -106,9 +106,13 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (isPage(url.pathname)) {
-      const page = await env.ASSETS.fetch(
-        new Request(new URL("/", url), request),
-      );
+      const asset = (path: string) =>
+        env.ASSETS.fetch(new Request(new URL(path, url), request));
+      let page = await asset(pageFile(url.pathname));
+      if (page.status === 404) {
+        await page.body?.cancel();
+        page = await asset("/app");
+      }
       if (!isLinkPage(url.pathname)) return page;
       const marked = new Response(page.body, page);
       marked.headers.set("X-Robots-Tag", "noindex");
