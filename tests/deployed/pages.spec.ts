@@ -7,7 +7,8 @@
 // came back "not modified" (304).
 import { createHash } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { access, accessId, origin, test } from "./page.ts";
+import { sourceUrl } from "../../packages/web/src/product.ts";
+import { access, accessId, hasOperator, origin, test } from "./page.ts";
 
 /** The browser's complaints: policy violations and failed integrity checks. */
 function complaints(page: Page): string[] {
@@ -87,4 +88,36 @@ test("a private instance is closed to everyone else", async ({ request }) => {
         /\.cloudflareaccess\.com$/,
       );
   }
+});
+
+// Seen failing on 2026-12-19: against staging before it had the file (404); and, for the image's side,
+// with DEPLOYED_NO_OPERATOR=1 against a local server holding the file (200 where 404 was expected), and
+// against one without its favicon (the positive control).
+test("an instance that names who runs it says where to report a security problem (RFC 9116), and the image does not", async ({
+  request,
+}) => {
+  const reply = await request.get(`${origin}/.well-known/security.txt`, {
+    headers: access,
+  });
+  if (!hasOperator) {
+    expect(reply.status()).toBe(404);
+    const icon = await request.get(`${origin}/favicon.svg`, {
+      headers: access,
+    });
+    expect(icon.status()).toBe(200); // positive control: the instance serves its files
+    return;
+  }
+  expect(reply.status()).toBe(200);
+  expect(reply.headers()["content-type"]).toBe("text/plain; charset=utf-8");
+  const fields = new Map(
+    (await reply.text())
+      .trimEnd()
+      .split("\n")
+      .map((line) => line.split(": ", 2) as [string, string]),
+  );
+  expect(fields.get("Contact")).toBe(`${sourceUrl}/security/advisories/new`);
+  expect(fields.get("Canonical")).toBe(`${origin}/.well-known/security.txt`);
+  const left = Date.parse(fields.get("Expires") ?? "") - Date.now();
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThan(365 * 24 * 60 * 60 * 1000);
 });

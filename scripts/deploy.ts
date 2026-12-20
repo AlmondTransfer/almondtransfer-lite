@@ -15,7 +15,7 @@
 // Turnstile's replies name, which is check_hostname unless the instance runs on Cloudflare's test keys
 // (example.com). Its secret, TURNSTILE_SECRET, goes in the secrets file. And optionally operator, who
 // runs the instance, for its terms and privacy notice (D56): name, law, privacy and abuse (addresses);
-// it needs alert_from and alert_to.
+// it needs alert_from and alert_to. Such an instance also gets a security.txt (D65).
 // CLOUDFLARE_API_TOKEN must be set, except for --dry-run. --secrets-file is a JSON file with
 // S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, and with the bot check TURNSTILE_SECRET, kept outside this
 // repository; Cloudflare keeps the secrets once uploaded, so later deploys need not send them again. The
@@ -27,7 +27,12 @@ import { parseArgs } from "node:util";
 import ts from "typescript";
 import { planWith } from "../packages/server/src/plan.ts";
 import { otherBuckets } from "../packages/server/src/setup.ts";
-import { buildApp, buildCheck, operatorFrom } from "../packages/web/build.ts";
+import {
+  buildApp,
+  buildCheck,
+  operatorFrom,
+  writeSecurityTxt,
+} from "../packages/web/build.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -222,6 +227,8 @@ await buildApp(
   true,
 );
 console.log(`deploy: built the pages for ${output("s3_endpoint")}`);
+// An instance that names who runs it says where to report a security problem (D65).
+if (operator) writeSecurityTxt("packages/web/dist", `https://${hostname}`);
 if (check) {
   await buildCheck(
     "packages/web/dist-check",

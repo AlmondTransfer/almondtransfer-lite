@@ -124,6 +124,7 @@ function deployedTests(...args: string[]): void {
     ...process.env,
     DEPLOYED_ORIGIN: APP,
     DEPLOYED_LOCAL_CA: "1",
+    DEPLOYED_NO_OPERATOR: "1",
     NODE_EXTRA_CA_CERTS: caFile,
     S3_ENDPOINT: FILES,
     S3_REGION: "garage",

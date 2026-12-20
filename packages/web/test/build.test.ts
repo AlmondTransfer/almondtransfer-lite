@@ -10,6 +10,8 @@
 //   with 'unsafe-inline' added to its script-src; and with any sitekey accepted.
 // - "who runs it": with a field more accepted; with any text accepted as an address; and with "<" and a
 //   line break accepted in a name.
+// Seen failing on 2026-12-19:
+// - "security.txt": with an http origin accepted; and with Expires a year after the day, not a day less.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
@@ -22,6 +24,8 @@ import {
   checkPageFrom,
   operatorFrom,
   pageFrom,
+  securityTxtFor,
+  writeSecurityTxt,
 } from "../build.ts";
 
 const template = readFileSync(
@@ -222,4 +226,31 @@ test("who runs the instance is taken only as plain names and email addresses", (
       /build: operator/,
       JSON.stringify(bad),
     );
+});
+
+test("security.txt says to report privately through the repository, and expires in less than a year (RFC 9116)", () => {
+  const now = new Date("2026-12-19T15:30:00Z");
+  const expected = [
+    "Contact: https://github.com/AlmondTransfer/almondtransfer-lite/security/advisories/new",
+    "Expires: 2027-12-18T00:00:00Z",
+    "Policy: https://github.com/AlmondTransfer/almondtransfer-lite/security/policy",
+    "Preferred-Languages: en",
+    "Canonical: https://example.app/.well-known/security.txt",
+    "",
+  ].join("\n");
+  assert.equal(securityTxtFor("https://example.app/any/path", now), expected);
+  assert.throws(
+    () => securityTxtFor("http://example.app", now),
+    /only for an https origin/,
+  );
+  const out = join(tmpdir(), `security-txt-${String(process.pid)}`);
+  try {
+    writeSecurityTxt(out, "https://example.app", now);
+    assert.equal(
+      readFileSync(join(out, ".well-known", "security.txt"), "utf8"),
+      expected,
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });

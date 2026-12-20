@@ -87,6 +87,8 @@ docker compose run --rm -e APP_ORIGIN=https://example.com almondtransfer node se
   ([TAKEDOWN.md](TAKEDOWN.md)).
 - **No terms or privacy notice.** The hosted service's describe Cloudflare's hosting; publish your own
   if you need them.
+- **No security.txt.** The hosted service's points to this project's private reporting; a server you
+  run is yours to answer for.
 - **No bot check.** The hosted service checks that people asking, sending or reporting are not bots, with
   Cloudflare Turnstile. This image does not: it limits how often each visitor can ask instead (`PLAN`).
 - **Logs** hold no visitor's address: the app logs each call's method, path and status, the storage only

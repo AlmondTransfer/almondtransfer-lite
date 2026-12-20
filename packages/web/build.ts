@@ -19,6 +19,7 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Operator } from "./src/operator.ts";
+import { securityUrl, sourceUrl } from "./src/product.ts";
 
 const here = (path: string): string =>
   fileURLToPath(new URL(path, import.meta.url));
@@ -239,6 +240,43 @@ export async function buildApp(
     checkOrigin,
   );
   writeFileSync(join(out, "index.html"), page);
+}
+
+/** Days from the build to security.txt's Expires: RFC 9116 recommends less than a year, so an instance
+ * left undeployed that long stops saying who looks after it. */
+const SECURITY_TXT_DAYS = 364;
+
+/** RFC 9116's security.txt for the instance at `appOrigin` (D65): a problem is reported privately through
+ * the repository, as SECURITY.md says. */
+export function securityTxtFor(appOrigin: string, now: Date): string {
+  const origin = originOf(appOrigin);
+  if (!origin.startsWith("https://"))
+    throw new Error("build: security.txt is only for an https origin");
+  const day = 24 * 60 * 60 * 1000;
+  const expires = new Date(
+    (Math.floor(now.getTime() / day) + SECURITY_TXT_DAYS) * day,
+  );
+  return [
+    `Contact: ${sourceUrl}/security/advisories/new`,
+    `Expires: ${expires.toISOString().slice(0, 19)}Z`,
+    `Policy: ${securityUrl}`,
+    "Preferred-Languages: en",
+    `Canonical: ${origin}/.well-known/security.txt`,
+    "",
+  ].join("\n");
+}
+
+/** Puts security.txt in the built app, at /.well-known/security.txt. */
+export function writeSecurityTxt(
+  out: string,
+  appOrigin: string,
+  now = new Date(),
+): void {
+  mkdirSync(join(out, ".well-known"), { recursive: true });
+  writeFileSync(
+    join(out, ".well-known", "security.txt"),
+    securityTxtFor(appOrigin, now),
+  );
 }
 
 /** The check page, for the app at `appOrigin`, with the instance's Turnstile sitekey (D54). */
