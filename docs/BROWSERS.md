@@ -18,7 +18,7 @@ is to be confirmed on real devices before launch**, not assumed.
 | Chrome, Edge, Brave, Opera (desktop) | `showSaveFilePicker`, write directly to the file | best. No limit but free disk space |
 | Firefox (desktop) | no `showSaveFilePicker` (Mozilla's position is negative). Service-worker streamed download, or decrypt into the origin private file system (OPFS) and then save | verify at 5 GB, including private windows |
 | Safari (macOS) | no `showSaveFilePicker` (Apple opposes it). Service-worker downloads have a history of WebKit bugs (for example WebKit bugs 182848 and 258412). Fallback: decrypt into OPFS, then save from the disk-backed file. Writing to OPFS from a page (`createWritable`) needs Safari 26 or later | needs about 2× the file size free for a moment. Worked on a real Mac on 2026-12-19 |
-| Safari (iPhone, iPad) | as Safari, so iOS and iPadOS 26 or later, limited by the device's free storage. Service-worker downloads have been reported as 0 KB on iOS | fine for documents. For files over about 1 GB, suggest a computer. Reported not working on 2026-12-18 (D39); **worked on a real iPhone on 2026-12-19, except in a private window, where downloads fail** (cause not yet looked into) |
+| Safari (iPhone, iPad) | as Safari, so iOS and iPadOS 26 or later, limited by the device's free storage. Service-worker downloads have been reported as 0 KB on iOS | fine for documents. For files over about 1 GB, suggest a computer. Reported not working on 2026-12-18 (D39); **worked on a real iPhone on 2026-12-19, except in a private window, where downloads fail**: Safari's private windows refuse OPFS, and the page then says to use a normal window (D62) |
 | Chrome (Android) | verify which of the above applies | verify |
 
 **What the app does** (`packages/web/src/save.ts`, D36): where `showSaveFilePicker` exists, it asks first
@@ -32,7 +32,8 @@ was written. Files left in OPFS are removed an hour later, the next time an inbo
 and WebKit 27.2, with small files: a single file and a .zip saved through OPFS match the originals, and a
 download that fails its check leaves nothing; the "Save file" button saves the same file again; and a
 browser without `createWritable` is told to update and downloads nothing. WebKit's OPFS needs a persistent profile there (its default
-test context refuses it), and keeps its files between test runs. Chromium's save dialog cannot be shown in
+test context refuses it, at `getDirectory`, as Safari's private windows do), and keeps its files between test runs. That
+default context is the test of the private-window message (D62). Chromium's save dialog cannot be shown in
 a test: the test answers it with a file in OPFS, and checks what the app wrote. **Checked by hand on
 2026-12-19** by the operator, on staging, in Safari on macOS and on an iPhone: asking, sending, opening
 and saving, the QR code, and an inbox with a password; then on almondtransfer.app, a transfer and a
@@ -43,6 +44,12 @@ real devices.
 integrity hash when the server answers "304 Not Modified" (seen on staging and locally, 2026-12-18);
 Chromium and Firefox do not. The app's script and styles are now inside the page (D49), so there is no
 such file to check. Real Safari loaded every page on 2026-12-19.
+
+**Asking before leaving** (D62): the page cancels `beforeunload` while leaving would lose something. In
+Playwright 1.66 all three engines then ask, and leave once it lets go (`tests/browser/app.spec.ts`). Real
+browsers ask only after the person has clicked or typed on the page, in their own words. **Not yet
+checked on a real phone**: iPhone Safari is not known to ask when a tab is closed, so there the page's
+own "Keep this page open" line is what warns.
 
 Rules:
 

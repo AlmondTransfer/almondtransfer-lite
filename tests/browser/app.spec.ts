@@ -32,6 +32,12 @@
 //   (the request was made).
 // - "a long page's title" (2026-12-18): with the green pane's middle centred, as before (the title was
 //   far below the first screen).
+// - "a window that refuses the browser's storage" (2026-12-19, WebKit): with save.ts checking for space
+//   before opening the storage (the message was the one about space).
+// - "the page asks before it is left" (2026-12-19, Chromium): with leave.ts not cancelling the leave; with
+//   the links page never letting go, and, separately, letting go without the password; with the send page holding with no file chosen, and, separately, not
+//   holding once one is; with the send page still holding after Sent; and with the inbox not letting go
+//   after a download, and, separately, not holding during one.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -48,6 +54,7 @@ import {
   test,
   type BrowserContext,
   type BrowserType,
+  type Dialog,
   type Page,
   type Request,
 } from "@playwright/test";
@@ -689,6 +696,187 @@ test("a browser that cannot write to its storage is told to update, and download
       sha256(disk.files["one-m.pdf"] ?? Buffer.alloc(0)),
     );
     expect(fromBucket.length).toBeGreaterThan(0);
+  } finally {
+    await sender.close();
+    await requester.close();
+    rmSync(disk.root, { recursive: true, force: true });
+  }
+});
+
+test("a window that refuses the browser's storage, as Safari's private windows do, says to use a normal one, and downloads nothing", async ({
+  browser,
+  playwright,
+  browserName,
+}) => {
+  const disk = makeFiles();
+  const requester = await requesterBrowser(playwright[browserName]);
+  const sender = await browser.newContext({ baseURL: BASE });
+  // The private window: WebKit's refuses its storage, as Safari's private windows do. The other engines'
+  // allow it, so there it is refused as WebKit refuses it. Each says it is short of space as well, so the
+  // refusal must be found first. Chromium's save dialog is taken away, as for every requester here.
+  const privateWindow = await browser.newContext({ baseURL: BASE });
+  await privateWindow.addInitScript((refuse) => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    navigator.storage.estimate = () => Promise.resolve({ quota: 1, usage: 0 });
+    if (refuse)
+      navigator.storage.getDirectory = () =>
+        Promise.reject(new DOMException("refused", "UnknownError"));
+  }, browserName !== "webkit");
+  try {
+    const page = await requester.context.newPage();
+    const { share, inbox, id } = await ask(page);
+    const sending = await sender.newPage();
+    await sending.goto(share);
+    await send(sending, { files: [disk.path("one-m.pdf")] }, 1);
+
+    const opened = await privateWindow.newPage();
+    await opened.goto(inbox);
+    expect(
+      await opened.evaluate(() =>
+        navigator.storage.getDirectory().then(
+          () => "opened",
+          (error: unknown) => (error as DOMException).name,
+        ),
+      ),
+    ).toBe("UnknownError");
+    const fromBucket: string[] = [];
+    const downloads: string[] = [];
+    opened.on("request", (request) => {
+      if (request.url().startsWith(bucketOrigin))
+        fromBucket.push(request.url());
+    });
+    opened.on("download", (saved) => downloads.push(saved.suggestedFilename()));
+    const row = opened.locator(".dlv").nth(0);
+    await row.getByRole("button", { name: "Download" }).click();
+    await expect(row.locator(".dl-error")).toHaveText(
+      "Downloads don't work in this window. If it's a private window, open your inbox link in a normal one.",
+    );
+    expect(fromBucket).toEqual([]);
+    expect(downloads).toEqual([]);
+
+    // Positive control: in a normal window, the same inbox downloads the same file from the bucket.
+    await page.goto(`/o/${id}`);
+    const saved = await download(page, 0, "Download");
+    expect(sha256(saved.bytes)).toBe(
+      sha256(disk.files["one-m.pdf"] ?? Buffer.alloc(0)),
+    );
+  } finally {
+    await privateWindow.close();
+    await sender.close();
+    await requester.close();
+    rmSync(disk.root, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Whether leaving the page, for How it works, asks first. The question is answered "stay", so the page
+ * stays; with no question, it leaves. Not by closing it: WebKit here never closes a page whose question
+ * was once answered "stay".
+ */
+async function asksToLeave(page: Page): Promise<boolean> {
+  const seen = { asked: false };
+  const answer = (dialog: Dialog) => {
+    seen.asked = dialog.type() === "beforeunload";
+    void dialog.dismiss();
+  };
+  page.on("dialog", answer);
+  const from = page.url();
+  await page.evaluate(() => {
+    setTimeout(() => {
+      location.href = "/how";
+    }, 0);
+  });
+  await expect
+    .poll(() => seen.asked || new URL(page.url()).pathname === "/how")
+    .toBe(true);
+  page.off("dialog", answer);
+  if (seen.asked) expect(page.url()).toBe(from);
+  return seen.asked;
+}
+
+/** Holds back the page's requests to the bucket until `go` is called. `asked` says one was made. */
+async function holdBucket(page: Page) {
+  let go = () => {};
+  const held = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  const state = { asked: false, go };
+  await page.route(`${bucketOrigin}/**`, async (route) => {
+    state.asked = true;
+    await held;
+    await route.continue();
+  });
+  return state;
+}
+
+test("the page asks before it is left while leaving would lose something, and only then", async ({
+  browser,
+  playwright,
+  browserName,
+}) => {
+  const disk = makeFiles();
+  const requester = await requesterBrowser(playwright[browserName]);
+  const sender = await browser.newContext({ baseURL: BASE });
+  try {
+    // The links page, until the inbox link is copied.
+    const links = await requester.context.newPage();
+    const { share, id } = await ask(links);
+    expect(await asksToLeave(links)).toBe(true);
+    await links.getByRole("button", { name: "Copy link to share" }).click();
+    expect(await asksToLeave(links)).toBe(true);
+    await links.getByRole("button", { name: "Copy inbox link" }).click();
+    expect(await asksToLeave(links)).toBe(false);
+
+    // With a password, until the password is copied too.
+    const locked = await requester.context.newPage();
+    await locked.goto("/");
+    await locked.locator("#password-on").check();
+    await locked.locator("button.ask").click();
+    await expect(locked.locator("#inbox-password")).toBeAttached();
+    await locked.getByRole("button", { name: "Copy inbox link" }).click();
+    expect(await asksToLeave(locked)).toBe(true);
+    await locked.getByRole("button", { name: "Copy password" }).click();
+    expect(await asksToLeave(locked)).toBe(false);
+
+    // The send page, once a file is chosen; not once it is taken out again.
+    const choosing = await sender.newPage();
+    await choosing.goto(share);
+    await choosing
+      .locator("input[type=file]:not([webkitdirectory])")
+      .setInputFiles(disk.path("one-m.pdf"));
+    await expect(choosing.locator("button.send")).toHaveText("Send 1 file");
+    expect(await asksToLeave(choosing)).toBe(true);
+    await choosing.getByRole("button", { name: "Remove one-m.pdf" }).click();
+    await expect(choosing.locator("button.send")).toHaveText("Send");
+    expect(await asksToLeave(choosing)).toBe(false);
+
+    // The send page while sending, and not once it says Sent.
+    const sending = await sender.newPage();
+    await sending.goto(share);
+    const upload = await holdBucket(sending);
+    await sending
+      .locator("input[type=file]:not([webkitdirectory])")
+      .setInputFiles(disk.path("one-m.pdf"));
+    await sending.locator("button.send").click();
+    await expect.poll(() => upload.asked).toBe(true);
+    expect(await asksToLeave(sending)).toBe(true);
+    upload.go();
+    await expect(sending.locator(".sent-title")).toHaveText("Sent.", {
+      timeout: 30_000,
+    });
+    expect(await asksToLeave(sending)).toBe(false);
+
+    // The inbox while a download runs, and not once it is done.
+    const inbox = await requester.context.newPage();
+    await inbox.goto(`/o/${id}`);
+    const fetching = await holdBucket(inbox);
+    const row = inbox.locator(".dlv").nth(0);
+    await row.getByRole("button", { name: "Download" }).click();
+    await expect.poll(() => fetching.asked).toBe(true);
+    expect(await asksToLeave(inbox)).toBe(true);
+    fetching.go();
+    await expect(row.locator(".dlv-progress")).toContainText("Ready.");
+    expect(await asksToLeave(inbox)).toBe(false);
   } finally {
     await sender.close();
     await requester.close();

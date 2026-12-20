@@ -21,6 +21,7 @@ import { codeOf } from "./ask.ts";
 import { safeName, zipPaths } from "./names.ts";
 import { append, h, fill, icons } from "./dom.ts";
 import { button, copy, page, passwordField, status } from "./layout.ts";
+import { holdPage } from "./leave.ts";
 import { clearOldSaves, startSaving } from "./save.ts";
 import {
   encodeSecret,
@@ -651,6 +652,7 @@ async function show(
       tell(sending, failed(codeOf(error)));
       return;
     }
+    const release = holdPage();
     busy++;
     from.disabled = true;
     let done = 0;
@@ -723,6 +725,7 @@ async function show(
         failed(error instanceof ClientError ? error.code : "download-failed"),
       );
     } finally {
+      release();
       busy--;
       from.disabled = false;
       void load();

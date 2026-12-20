@@ -96,6 +96,8 @@ export function problem(code: string): string {
       return "This browser can't save files. Update it, or use another browser or a computer.";
     case "cannot-save":
       return "This browser can't save files here. Try another browser, or a normal (not private) window.";
+    case "no-storage":
+      return "Downloads don't work in this window. If it's a private window, open your inbox link in a normal one.";
     case "human-check-failed":
       return "We couldn't check that you're a person. Reload the page and try again.";
     case "human-check-unavailable":

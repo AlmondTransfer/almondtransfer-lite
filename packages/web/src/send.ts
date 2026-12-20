@@ -13,6 +13,7 @@ import { codeOf } from "./ask.ts";
 import { h, fill, icons } from "./dom.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, page, pqMark, status } from "./layout.ts";
+import { holdPage } from "./leave.ts";
 import {
   badName,
   addNew,
@@ -25,6 +26,16 @@ import {
 } from "./picked.ts";
 import { rememberedLinkKey, rememberLinkKey } from "./store.ts";
 import { plural, problem, size, timeLeft } from "./words.ts";
+
+/** Asks before the page is left from the first file chosen until all are sent (D62). */
+let unsent: (() => void) | undefined;
+function keepUnsent(on: boolean): void {
+  if (on) unsent ??= holdPage();
+  else {
+    unsent?.();
+    unsent = undefined;
+  }
+}
 
 export async function sendPage(
   api: Api,
@@ -266,6 +277,7 @@ function choose(api: Api, request: OpenedRequest, kept: Item[] = []): void {
   /** Draws the list, and says what stops sending, else `note`. */
   function draw(note = "") {
     const count = total(items);
+    keepUnsent(count > 0);
     fill(
       head,
       h("h2", {}, "Ready to send"),
@@ -364,6 +376,7 @@ function startSending(
   delivery: Delivery,
   done = new Set<Picked>(),
 ): void {
+  keepUnsent(true);
   const files = allFiles(items);
   const bodies = new Map(
     files.map((picked) => [picked, bodySize(picked.file.size)]),
@@ -380,11 +393,6 @@ function startSending(
     bar: h("span", {}),
     sent: item.files.filter((picked) => done.has(picked)).length,
   }));
-  const keepOpen = (event: BeforeUnloadEvent) => {
-    event.preventDefault();
-  };
-  addEventListener("beforeunload", keepOpen);
-
   const main = page({
     title: "Sending",
     side: [pqMark(), requestBox(request)],
@@ -512,7 +520,6 @@ function startSending(
           show(row, undefined, undefined);
         }
     } catch (error) {
-      removeEventListener("beforeunload", keepOpen);
       const code = codeOf(error);
       const said = h(
         "p",
@@ -559,7 +566,6 @@ function startSending(
       );
       return;
     }
-    removeEventListener("beforeunload", keepOpen);
     sent(api, request, items);
   })();
 }
@@ -584,6 +590,7 @@ async function refreshed(
 }
 
 function sent(api: Api, request: OpenedRequest, items: Item[]): void {
+  keepUnsent(false);
   const files = allFiles(items);
   page({
     title: "Sent",

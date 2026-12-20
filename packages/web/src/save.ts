@@ -17,7 +17,7 @@ interface Picker {
 }
 
 export interface Saving {
-  /** Writes the stream, then hands the file over. Rejects with "cancelled", "no-space" or "cannot-save". */
+  /** Writes the stream, then hands the file over. Rejects with "no-storage", or as the stream does. */
   save(stream: ReadableStream<Uint8Array>): Promise<void>;
   /** A link that saves the file again. Safari may ignore a download that no one tapped. */
   link?: HTMLAnchorElement;
@@ -60,18 +60,25 @@ async function savingThroughStorage(
     !("createWritable" in FileSystemFileHandle.prototype)
   )
     throw new ClientError("update-browser");
+  // Storage first: Safari's private windows refuse it whatever the size, and should say so (D62).
   let folder: FileSystemDirectoryHandle;
   try {
-    const { quota = 0, usage = 0 } = await navigator.storage.estimate();
-    if (quota - usage < size + 16 * MiB) throw new ClientError("no-space");
     folder = await (
       await navigator.storage.getDirectory()
     ).getDirectoryHandle(FOLDER, {
       create: true,
     });
-  } catch (error) {
-    throw error instanceof ClientError ? error : new ClientError("cannot-save");
+  } catch {
+    throw new ClientError("no-storage");
   }
+  let room: number;
+  try {
+    const { quota = 0, usage = 0 } = await navigator.storage.estimate();
+    room = quota - usage;
+  } catch {
+    throw new ClientError("cannot-save");
+  }
+  if (room < size + 16 * MiB) throw new ClientError("no-space");
   const temp = `${String(Date.now())}-${crypto.randomUUID()}`;
   const link = document.createElement("a");
   link.download = name;
@@ -87,7 +94,7 @@ async function savingThroughStorage(
         writable = await file.createWritable();
       } catch {
         await stream.cancel();
-        throw new ClientError("cannot-save");
+        throw new ClientError("no-storage");
       }
       try {
         await stream.pipeTo(writable);

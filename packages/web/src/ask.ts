@@ -19,6 +19,7 @@ import { defaultPlan } from "@almondtransfer-lite/server/plan";
 import { h, fill, icons } from "./dom.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, copy, page, passwordField, pqMark, status } from "./layout.ts";
+import { holdPage } from "./leave.ts";
 import { qrImage } from "./qrimage.ts";
 import { encodeSecret, saveInbox, savedInboxes } from "./store.ts";
 import { plural, problem, size, timeLeft } from "./words.ts";
@@ -512,6 +513,16 @@ function readyPage(
   );
   created.secret.fill(0);
   created.linkKey.fill(0);
+  // Asks before the page is left until the inbox link, and the password if there is one, are copied:
+  // the password is never shown again, and the link only where this browser remembers the inbox (D62).
+  const release = holdPage();
+  const unsaved = new Set(
+    password === undefined ? ["link"] : ["link", "password"],
+  );
+  const saved = (what: string) => {
+    unsaved.delete(what);
+    if (unsaved.size === 0) release();
+  };
 
   const shareText = h(
     "p",
@@ -532,7 +543,10 @@ function readyPage(
   const inboxButton = button(
     "Copy inbox link",
     "lime",
-    () => void copy(inboxLink, inboxButton, inboxText),
+    () => {
+      saved("link");
+      void copy(inboxLink, inboxButton, inboxText);
+    },
     icons.copy(),
   );
   // The password, hidden until asked for.
@@ -555,7 +569,10 @@ function readyPage(
       : button(
           "Copy password",
           "lime",
-          () => void copy(password, passwordButton ?? inboxButton),
+          () => {
+            saved("password");
+            void copy(password, passwordButton ?? inboxButton);
+          },
           icons.copy(),
         );
   // A QR code of the link to share, drawn when asked for. Never of the inbox link.
