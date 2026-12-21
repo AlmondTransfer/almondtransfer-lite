@@ -14,7 +14,7 @@
 | Our server, or someone who breaches it | read the database; see sizes, counts, timing, IP addresses; serve altered JavaScript | read contents or names from stored data; find any private key or private-link secret in it; add a file the requester accepts |
 | Storage provider | read ciphertext objects | read contents or names |
 | Network observer | see TLS metadata | read anything; tamper undetected |
-| Holder of the request link | send files; see the request's name and message | list, download or delete files |
+| Holder of the request link | send files; see the request's name and message | list, download or delete files; make the requester's browser lose its key, with an inbox link of their own making |
 | Holder of the private link | everything the requester can do | — this is the requester by definition |
 | Another script on the origin | read keys in browser storage | exist at all (L5) |
 | Quantum adversary, later, with recorded traffic or stolen ciphertext | break X25519 | recover file keys, because of the ML-KEM-768 half |

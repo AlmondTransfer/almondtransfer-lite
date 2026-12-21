@@ -47,6 +47,8 @@
 //   password, and, separately, saying "1 downloads".
 // - "the first page", what is chosen at first (2026-12-19, Chromium): with the largest of each chosen,
 //   as before; and with the kept time starting at the largest while 1 day is chosen.
+// - "a wrong inbox link" (2026-12-21): with inbox.ts saving the link before it had opened the inbox, as
+//   before: the inbox's own secret was replaced, and its files could not be opened again.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -1511,6 +1513,73 @@ test("a password: the inbox link alone opens nothing, a wrong password is refuse
     await asker.close();
     await sender.close();
     await other.close();
+    rmSync(disk.root, { recursive: true, force: true });
+  }
+});
+
+test("a wrong inbox link never replaces the inbox this browser saved: the request's own files still open", async ({
+  browser,
+  playwright,
+  browserName,
+}) => {
+  test.setTimeout(90_000);
+  const disk = makeFiles("wl");
+  const requester = await requesterBrowser(playwright[browserName]);
+  const sender = await browser.newContext({ baseURL: BASE });
+  const saved = (page: Page) =>
+    page.evaluate(() => localStorage.getItem("inboxes"));
+  try {
+    const page = await requester.context.newPage();
+    const { share, inbox, id } = await ask(page);
+    const sending = await sender.newPage();
+    await sending.goto(share);
+    await send(sending, { files: [disk.path("two-wl.txt")] }, 1);
+    const before = await saved(page);
+    expect(before).toContain(new URL(inbox).hash.slice(1)); // it holds the inbox's secret
+
+    // Anyone with the request link knows the inbox's address, and can add a secret of their own to it.
+    const wrong = toBase64url(new Uint8Array(32).fill(7));
+    for (const fragment of [wrong, `p.${wrong}`]) {
+      const opened = await requester.context.newPage();
+      await opened.goto(`/o/${id}#${fragment}`);
+      if (fragment === wrong)
+        await expect(opened.locator("h1")).toHaveText(
+          "This inbox link doesn't work",
+        );
+      else {
+        await expect(opened.locator("h1")).toHaveText(
+          "Enter your inbox password",
+        );
+        await opened.locator("#inbox-password").fill("any password at all");
+        await opened.getByRole("button", { name: "Open inbox" }).click();
+        await expect(opened.getByRole("status")).toHaveText(
+          "That password isn't right. Check it and try again.",
+          { timeout: 15_000 },
+        );
+      }
+      await expect(opened.locator(".dlv")).toHaveCount(0);
+      expect(await saved(opened), fragment).toBe(before);
+      await opened.close();
+    }
+
+    // The browser that asked still opens the inbox without its link, and its files.
+    await page.goto(`/o/${id}`);
+    await expect(page.locator(".dlv")).toHaveCount(1);
+    const file = await download(page, 0, "Download");
+    expect(file.bytes.equals(disk.files["two-wl.txt"] ?? Buffer.alloc(0))).toBe(
+      true,
+    );
+
+    // The right link, on a browser that has not seen the inbox, opens and saves it.
+    const other = await browser.newContext({ baseURL: BASE });
+    const elsewhere = await other.newPage();
+    await elsewhere.goto(inbox);
+    await expect(elsewhere.locator(".dlv")).toHaveCount(1);
+    expect(await saved(elsewhere)).toContain(new URL(inbox).hash.slice(1));
+    await other.close();
+  } finally {
+    await sender.close();
+    await requester.close();
     rmSync(disk.root, { recursive: true, force: true });
   }
 });

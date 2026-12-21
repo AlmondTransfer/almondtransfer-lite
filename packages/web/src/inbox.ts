@@ -52,7 +52,9 @@ export async function inboxPage(
       notice("This link is incomplete", problem("bad-link"));
       return;
     }
-    // The link given wins over what this browser saved.
+    // The link given is tried instead of what this browser saved, and takes its place only once it has
+    // opened the inbox: anyone with the request link knows the inbox's address, and could add a secret
+    // of their own to it.
     if (inbox?.secret !== encodeSecret(link.secret)) {
       inbox = {
         id,
@@ -81,7 +83,7 @@ export async function inboxPage(
   if (!root) return;
   if (fresh) await describe(api, inbox, root);
   void clearOldSaves();
-  await show(api, inbox, root);
+  await show(api, inbox, root, fresh);
 }
 
 /** Asks for the inbox's password until it opens the inbox. The root made with it, or none if it ended. */
@@ -188,7 +190,7 @@ function ended(id: string, code: string): boolean {
   return true;
 }
 
-/** What a new browser can learn about an inbox: the request's name and limits. Saves it, without a root. */
+/** What a new browser can learn about an inbox: the request's name and limits. */
 async function describe(
   api: Api,
   inbox: SavedInbox,
@@ -210,7 +212,6 @@ async function describe(
   } finally {
     linkKey.fill(0);
   }
-  saveInbox(inbox);
 }
 
 function notice(title: string, sentence: string): void {
@@ -261,10 +262,12 @@ const order = (file: ReceivedFile) => `${file.card.path}/${file.card.name}`;
 const typeLabel = (name: string) =>
   /\.([A-Za-z0-9]{1,4})$/.exec(name)?.[1]?.toUpperCase() ?? "FILE";
 
+/** Shows the inbox. One this browser has not saved is saved, without its root, once its files are listed. */
 async function show(
   api: Api,
   inbox: SavedInbox,
   root: Uint8Array,
+  unsaved: boolean,
 ): Promise<void> {
   const withRoot = <T>(run: (root: Uint8Array) => Promise<T>) => run(root);
   const shareButton = button(
@@ -357,8 +360,19 @@ async function show(
     } catch (error) {
       const code = codeOf(error);
       if (ended(inbox.id, code)) return;
+      if (code === "forbidden") {
+        notice(
+          "This inbox link doesn't work",
+          "Check that you have the whole link.",
+        );
+        return;
+      }
       said.textContent = problem(code);
       return;
+    }
+    if (unsaved) {
+      unsaved = false;
+      saveInbox(inbox);
     }
     for (const box of asking) if (!box.isConnected) asking.delete(box);
     behind = asking.size > 0;
