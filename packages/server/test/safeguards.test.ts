@@ -8,6 +8,9 @@
 //   doing nothing.
 // - "downloads a day": with downloads refused past the limit.
 // - "could not be sent": with an alert that failed left recorded as sent.
+// - "one given up takes nothing" (2026-12-21): with the day's bytes counted as files are announced, as
+//   before (the fifth start was refused); with uploads under way left out (the last start was accepted);
+//   and with the trigger that takes an ended upload off the gauge doing nothing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bodySize } from "@almondtransfer-lite/crypto";
@@ -63,11 +66,16 @@ const startFile = (server: Server, id: string, size: number) =>
     deliveryId: delivery(),
   });
 
-async function storedGauge(server: Server) {
+async function gaugeOf(
+  server: Server,
+  name: "stored_bytes" | "uploading_bytes",
+) {
   const [gauge, live] = await server.db.batch([
-    sql(`SELECT value FROM gauges WHERE name = 'stored_bytes'`),
+    sql(`SELECT value FROM gauges WHERE name = ?`, name),
     sql(
-      `SELECT coalesce(sum(body_size), 0) AS bytes FROM files WHERE state IN ('uploading', 'complete')`,
+      `SELECT coalesce(sum(body_size), 0) AS bytes FROM files
+       WHERE state = 'uploading' OR (state = 'complete' AND ? = 'stored_bytes')`,
+      name,
     ),
   ]);
   return {
@@ -161,14 +169,17 @@ test("bytes stored: refused past the limit, with room again as files go; the gau
     ).status,
     200,
   );
-  assert.deepEqual(await storedGauge(server), {
+  assert.deepEqual(await gaugeOf(server, "stored_bytes"), {
     gauge: 2 * unit,
     live: 2 * unit,
   });
   // Expiry, through the sweep, gives the room back too.
   server.advance(4 * DAY);
   await sweep(server.deps, 50);
-  assert.deepEqual(await storedGauge(server), { gauge: 0, live: 0 });
+  assert.deepEqual(await gaugeOf(server, "stored_bytes"), {
+    gauge: 0,
+    live: 0,
+  });
   assert.deepEqual(server.errors, []);
 });
 
@@ -190,6 +201,40 @@ test("new bytes a day: deleting makes no room today; the next day does", async (
   assert.equal((await startFile(server, id, 1000)).status, 503);
   server.advance(DAY);
   assert.equal((await startFile(server, id, 1000)).status, 201);
+  assert.deepEqual(server.errors, []);
+});
+
+test("new bytes a day: an upload counts while it is under way, and one given up takes nothing (D68)", async () => {
+  const unit = bodySize(1000);
+  const { server, subjects } = guarded({ newBytesPerDay: 4 * unit });
+  const requester = await newRequester();
+  const id = await createRequest(server, requester);
+  // More than a day's worth of files announced and given up: not one byte sent.
+  for (let i = 0; i < 6; i++) {
+    const started = await startFile(server, id, 1000);
+    assert.equal(started.status, 201, `start ${String(i)}`);
+    assert.deepEqual(await gaugeOf(server, "uploading_bytes"), {
+      gauge: unit,
+      live: unit,
+    });
+    const given = await server.call(
+      "POST",
+      `/api/files/${started.body.fileId as string}/abort`,
+      { uploadToken: started.body.uploadToken },
+    );
+    assert.equal(given.status, 200);
+  }
+  assert.deepEqual(subjects(), []);
+  assert.deepEqual(await gaugeOf(server, "uploading_bytes"), {
+    gauge: 0,
+    live: 0,
+  });
+  // One that arrives counts once, and two under way count too: no room is left for another.
+  await sendFile(server, id, requester, randomBytes(1000));
+  assert.equal((await startFile(server, id, 1000)).status, 201);
+  assert.equal((await startFile(server, id, 1000)).status, 201);
+  assert.equal((await startFile(server, id, 1000)).status, 201);
+  assert.equal((await startFile(server, id, 1000)).status, 503);
   assert.deepEqual(server.errors, []);
 });
 

@@ -2,8 +2,8 @@
 // on Workers (worker.ts), a timer on Node (main.ts). Each run:
 //   1. marks as deleted the files past their time, and those with no downloads left once their last
 //      download has had time to finish, counting their bytes as deleted (D19); marks as aborted the
-//      uploads whose link has stopped taking files; and clears a request's sealed name and message once
-//      its link has stopped, as nothing reads them after;
+//      uploads whose link has stopped taking files, and those whose sender has gone quiet (D68); and
+//      clears a request's sealed name and message once its link has stopped, as nothing reads them after;
 //   2. removes from the bucket up to `batch` files that are deleted or aborted and not yet gone;
 //   3. purges the rows of requests deleted or ended more than keepRowsDays ago, reports older than
 //      keepReportsDays, and usage records and alerts older than keepUsageDays (a trigger has already
@@ -58,6 +58,10 @@ export function markStatements(now: number, plan: Plan): Statement[] {
          AND EXISTS (SELECT 1 FROM requests r WHERE r.id = files.request_id
                      AND (r.deleted_at IS NOT NULL OR r.closed_at IS NOT NULL OR r.expires_at <= ?))`,
       now,
+    ),
+    sql(
+      `UPDATE files SET state = 'aborted' WHERE state = 'uploading' AND active_at <= ?`,
+      now - plan.quietUploadSeconds * 1000,
     ),
     sql(
       `UPDATE requests SET sealed_note = NULL WHERE sealed_note IS NOT NULL AND expires_at <= ?`,

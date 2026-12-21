@@ -11,6 +11,8 @@ export interface Plan {
   readonly maxBytes: readonly number[];
   /** "Files allowed" choices. */
   readonly maxFiles: readonly number[];
+  /** Files a request may start beyond those it allows, for uploads that fail or are given up (D68). */
+  readonly spareStarts: number;
   /** "Downloads per file" choices. */
   readonly downloadsPerFile: readonly number[];
   /** Upload part size in bytes; every part but the last has it. At least 5 MiB (S3 and R2). */
@@ -19,6 +21,9 @@ export interface Plan {
   readonly partUrlsPerCall: number;
   /** How long a part URL works, in seconds. */
   readonly partUrlSeconds: number;
+  /** How long an upload may go without its sender asking for part URLs before it is cancelled, in
+   * seconds. A sender at work asks again within half of partUrlSeconds and the time one part takes. */
+  readonly quietUploadSeconds: number;
   /** How long a download URL works, in seconds (ARCHITECTURE.md: at most 5 minutes). */
   readonly downloadUrlSeconds: number;
   /** How long after its last download URL a file with no downloads left is removed, in seconds, so
@@ -59,10 +64,12 @@ export const defaultPlan: Plan = {
   expiresIn: [10 * 60, 60 * 60, 24 * 60 * 60, 3 * 24 * 60 * 60],
   maxBytes: [10 * MiB, 100 * MiB, 1 * GiB, 5 * GiB],
   maxFiles: [1, 10, 25, 40, 50],
+  spareStarts: 100,
   downloadsPerFile: [1, 2, 3, 5],
   partSize: 16 * MiB,
   partUrlsPerCall: 20,
   partUrlSeconds: 15 * 60,
+  quietUploadSeconds: 60 * 60,
   downloadUrlSeconds: 5 * 60,
   drainedGraceSeconds: 6 * 60 * 60,
   removeAtOnce: 10,

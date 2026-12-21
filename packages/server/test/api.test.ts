@@ -3,6 +3,14 @@
 // Seen failing on 2026-12-18, "a report is kept": with the reason not checked; with the email not
 // checked; with no cap on reports for one request; with any id accepted. On 2026-12-18 (D50): with no
 // minimum for what happened; with it counted in UTF-16 units; and with it not trimmed first.
+// Seen failing on 2026-12-21, D68:
+// - "only so many files": with the trigger that counts starts doing nothing, so with no cap, as before;
+//   and with the cap only in the insert (the page said there was room).
+// - "even if its answer was lost": with completion believing the bucket's second answer, as before.
+// - "completed twice at once": with the object removed whenever the row was not this call's to change,
+//   as before.
+// - "given up": with only the unfinished upload cancelled, as before (the object stayed), and with the
+//   object removed before the file is marked (its completion was accepted).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -11,16 +19,24 @@ import {
   fromBase64url,
   openCard,
   openNote,
+  toBase64url,
 } from "@almondtransfer-lite/crypto";
+import { handle } from "../src/api.ts";
+import { defaultPlan } from "../src/plan.ts";
+import type { FileStarted } from "../src/replies.ts";
 import { rows, sql } from "../src/sql.ts";
 import {
   backend,
   createRequest,
+  encryptFile,
   newRequester,
   newServer,
   delivery,
+  putParts,
   randomBytes,
   sendFile,
+  type Requester,
+  type Server,
 } from "./helpers.ts";
 
 const MiB = 1024 * 1024;
@@ -53,6 +69,7 @@ test(`the metadata is on ${backend}, with its migrations applied`, async () => {
         "0004_sweep.sql",
         "0005_safeguards.sql",
         "0006_visitors.sql",
+        "0007_uploads.sql",
       ],
     );
   else
@@ -60,7 +77,7 @@ test(`the metadata is on ${backend}, with its migrations applied`, async () => {
       (await rows(db, sql(`PRAGMA user_version`))).map(
         (row) => row["user_version"],
       ),
-      [6],
+      [7],
     );
 });
 
@@ -198,6 +215,198 @@ test("aborting a file frees its place", async () => {
 
 // Seen failing on 2026-12-17 with the method check removed: GET /api/requests reached createRequest.
 // A non-canonical id and an unknown one both answer 404, so that case cannot tell the two checks apart.
+test("a request starts only so many files, given up or not, and then takes no more (D68)", async () => {
+  const server = newServer({ ...defaultPlan, spareStarts: 2 });
+  const requester = await newRequester();
+  const id = await createRequest(server, requester, { maxFiles: 1 });
+  const start = () =>
+    server.call("POST", `/api/requests/${id}/files`, {
+      size: 10,
+      deliveryId: delivery(),
+    });
+  const left = async () =>
+    (await server.call("GET", `/api/requests/${id}`)).body.filesLeft;
+  for (let i = 0; i < 3; i++) {
+    assert.equal(await left(), 1);
+    const started = await start();
+    assert.equal(started.status, 201, `start ${String(i)}`);
+    const { fileId, uploadToken } = started.body;
+    const given = await server.call(
+      "POST",
+      `/api/files/${fileId as string}/abort`,
+      { uploadToken },
+    );
+    assert.equal(given.status, 200);
+  }
+  assert.equal(await left(), 0);
+  const refused = await start();
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.error, "too-many-files");
+  assert.deepEqual(server.errors, []);
+});
+
+/** A file with every part in the bucket, ready to be completed. */
+async function uploaded(
+  server: Server,
+  id: string,
+  requester: Requester,
+  bytes: Uint8Array,
+) {
+  const { body, card } = await encryptFile(requester, bytes);
+  const started = await server.call("POST", `/api/requests/${id}/files`, {
+    size: bytes.length,
+    deliveryId: delivery(),
+  });
+  const { fileId, uploadToken, partSize } = started.body as FileStarted;
+  const parts = await server.call("POST", `/api/files/${fileId}/parts`, {
+    uploadToken,
+    first: 1,
+    count: 1,
+  });
+  const etags = await putParts(parts.body.urls ?? [], body, partSize);
+  const [row] = await rows(
+    server.db,
+    sql(`SELECT upload_id FROM files WHERE id = ?`, fileId),
+  );
+  return {
+    fileId,
+    key: `files/${id}/${fileId}`,
+    uploadId: String(row?.["upload_id"]),
+    etags,
+    body,
+    complete: { uploadToken, etags, card: toBase64url(card) },
+    abort: { uploadToken },
+  };
+}
+
+/** The server's API with some of its storage's answers changed. */
+const callWith = (
+  server: Server,
+  change: (storage: Server["storage"]) => Partial<Server["storage"]>,
+  path: string,
+  body: unknown,
+) =>
+  handle(
+    new Request(`https://almondtransfer.test${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    {
+      ...server.deps,
+      storage: { ...server.storage, ...change(server.storage) },
+    },
+  );
+
+const objects = (server: Server, id: string) =>
+  server.storage.list(`files/${id}/`);
+
+test("a file the bucket has is taken, even if its answer was lost and asking again was refused", async () => {
+  const server = newServer();
+  const requester = await newRequester();
+  const id = await createRequest(server, requester);
+  const file = await uploaded(server, id, requester, randomBytes(500));
+  // The first time worked, and its answer never came. The bucket now knows no such upload.
+  assert.ok(
+    await server.storage.finishUpload(file.key, file.uploadId, file.etags),
+  );
+  assert.equal(
+    await server.storage.finishUpload(file.key, file.uploadId, file.etags),
+    false,
+  );
+  const path = `/api/files/${file.fileId}/complete`;
+  const completed = await server.call("POST", path, file.complete);
+  assert.equal(completed.status, 200, JSON.stringify(completed.body));
+  const download = await server.call(
+    "POST",
+    `/api/files/${file.fileId}/download`,
+    { ownerToken: requester.ownerToken64 },
+  );
+  const got = await fetch(download.body.url as string);
+  assert.deepEqual(new Uint8Array(await got.arrayBuffer()), file.body);
+
+  // One whose parts are not all there is still refused.
+  const missing = await uploaded(server, id, requester, randomBytes(500));
+  const refused = await server.call(
+    "POST",
+    `/api/files/${missing.fileId}/complete`,
+    { ...missing.complete, etags: ['"00000000000000000000000000000000"'] },
+  );
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.error, "upload-incomplete");
+  assert.deepEqual(server.errors, []);
+});
+
+test("a file completed twice at once keeps its object", async () => {
+  const server = newServer();
+  const requester = await newRequester();
+  const id = await createRequest(server, requester);
+  const file = await uploaded(server, id, requester, randomBytes(500));
+  const path = `/api/files/${file.fileId}/complete`;
+  let inner = 0;
+  const outer = await callWith(
+    server,
+    (storage) => ({
+      // The second call runs whole while the first waits for the bucket.
+      finishUpload: async (...args) => {
+        const finished = await storage.finishUpload(...args);
+        inner = (await server.call("POST", path, file.complete)).status;
+        return finished;
+      },
+    }),
+    path,
+    file.complete,
+  );
+  assert.deepEqual([inner, outer.status], [200, 200]);
+  assert.deepEqual(await objects(server, id), [file.key]);
+  const listed = await server.call("POST", `/api/requests/${id}/list`, {
+    ownerToken: requester.ownerToken64,
+  });
+  assert.equal(listed.body.files?.length, 1);
+  assert.deepEqual(server.errors, []);
+});
+
+test("a file given up leaves nothing in the bucket, and one completed at the same moment keeps its object", async () => {
+  const server = newServer();
+  const requester = await newRequester();
+  const id = await createRequest(server, requester);
+  // Finished in the bucket, though the sender was never told.
+  const file = await uploaded(server, id, requester, randomBytes(500));
+  assert.ok(
+    await server.storage.finishUpload(file.key, file.uploadId, file.etags),
+  );
+  assert.deepEqual(await objects(server, id), [file.key]);
+  const path = `/api/files/${file.fileId}/abort`;
+  assert.equal((await server.call("POST", path, file.abort)).status, 200);
+  assert.deepEqual(await objects(server, id), []);
+
+  // Completed between the giving up's two steps: whichever is marked first wins, and the two agree.
+  const other = await uploaded(server, id, requester, randomBytes(500));
+  let completed = 0;
+  const given = await callWith(
+    server,
+    (storage) => ({
+      abortUpload: async (...args) => {
+        const complete = `/api/files/${other.fileId}/complete`;
+        completed = (await server.call("POST", complete, other.complete))
+          .status;
+        return storage.abortUpload(...args);
+      },
+    }),
+    `/api/files/${other.fileId}/abort`,
+    other.abort,
+  );
+  assert.equal(given.status, 200);
+  assert.equal(completed, 409);
+  assert.deepEqual(await objects(server, id), []);
+  const [row] = await rows(
+    server.db,
+    sql(`SELECT state FROM files WHERE id = ?`, other.fileId),
+  );
+  assert.equal(row?.["state"], "aborted");
+  assert.deepEqual(server.errors, []);
+});
+
 test("unknown paths, methods and ids", async () => {
   const server = newServer();
   const requester = await newRequester();

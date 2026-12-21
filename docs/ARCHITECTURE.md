@@ -54,6 +54,7 @@ requests(id PK, created_at,
          owner_token_hash BLOB,
          sealed_note BLOB,         -- name and message, encrypted; the key is only in the request link (D6)
          max_bytes INT, max_files INT, downloads_per_file INT,   -- chosen by the requester (D16)
+         files_started INT,        -- every file ever started on it, given up or not; kept by a trigger (D68)
          last_event)
 files(id PK, request_id FK, created_at,
       delivery_id TEXT,         -- the sender's random id for files sent together (D32)
@@ -62,13 +63,15 @@ files(id PK, request_id FK, created_at,
       body_size INT,            -- the encrypted body: computed from size, checked in the bucket
       part_size INT, part_count INT, upload_id TEXT, upload_token_hash BLOB,
       state TEXT,               -- uploading | complete | aborted | deleted
+      active_at,                -- when it was started, or its sender last asked for part URLs (D68)
       card BLOB,                -- name, folder, type and size, sealed to the requester (FORMAT.md §4)
       downloads_left INT, last_event,
       drained_at,               -- when its last download URL was issued (D46)
       gone_at)                  -- when the bucket stopped holding anything of it (D46)
 usage(id PK, at, type TEXT, request_id, bytes INT)          -- D19; raw events kept 30 days
 usage_daily(day, type TEXT, count INT, bytes INT)           -- D19, D47; totals per UTC day, kept by a trigger
-gauges(name PK, value INT)                                  -- D47; 'stored_bytes', kept by triggers on files
+gauges(name PK, value INT)                                  -- D47, D68; 'stored_bytes' and 'uploading_bytes',
+                                                            -- kept by triggers on files
 alerts(day, name, level)                                    -- D47; each safeguard alert sent, once a day
 reports(id PK, at, request_id, reason TEXT,                 -- D41; abuse reports
         details, email,                                     -- what the reporter wrote; email optional
@@ -132,6 +135,8 @@ POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok
   appears in URL paths, and so in logs; the token does not, so only the sender who started a file can add
   parts to it, complete it or abort it.
 - **A closed request takes no more files**, including uploads already under way.
+- **A request starts at most 100 files more than it allows** (D68), counting those that failed or were
+  given up. One sender could otherwise start and give up files without end.
 - **The bot check** (D43, D54; `packages/server/src/human.ts`): on an instance with it, creating a
   request, the first file of a delivery to a request, and a report carry `check`, a Turnstile token,
   which the server checks with siteverify after the body's other checks and before anything is written.
@@ -163,6 +168,10 @@ POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok
   network error, a 5xx or a 403 (an expired URL), each time with a fresh URL. URLs are renewed once half
   their lifetime has passed, so a slow sender never uses one that has expired. If a part still fails, the
   sender's app aborts the file, which frees its place.
+- **Completing a file** asks the bucket to join the parts, then looks at the object itself: a bucket asked
+  twice, as after an answer lost on its way back, says it knows no such upload, though the first time
+  worked. A file two calls complete at once is kept. **Giving a file up** marks it first, then removes what
+  the bucket holds of it, joined or not (D68).
 - **Bucket CORS** (`corsConfiguration` in `packages/server/src/setup.ts`) allows the app's origin with
   PUT, GET and HEAD and the `range` request header, and **exposes `ETag`** (multipart completion needs
   it) and `Content-Range` (ranged downloads need it), cached for an hour. Nothing else (D28). **Only a
@@ -263,7 +272,8 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 - **The sweep** (`packages/server/src/sweep.ts`, D46) runs every minute: a cron trigger on Workers, a
   timer on Node. It marks as deleted the files past their time, and those with no downloads left six
   hours after their last download began, so that download can finish; marks as aborted the uploads of
-  links that have stopped taking files; clears a request's sealed name and message once its link has
+  links that have stopped taking files, and those whose sender has not asked for part URLs in an hour
+  (D68: a closed tab would otherwise keep its place until the link stopped); clears a request's sealed name and message once its link has
   stopped, as nothing reads them after; then removes from the bucket a batch of what is marked (15 files
   a run on Workers, within the free plan's 50 subrequests). Every step can be repeated, and a file the
   bucket refuses is tried again the next run.
@@ -432,7 +442,8 @@ Cost control and the operator's numbers come from three small pieces.
 - **Safeguards: service-wide thresholds** on bytes stored, new bytes per day, downloads issued per day
   and requests created per day, checked before each costly action (`packages/server/src/safeguards.ts`,
   D47). They read two small things kept by database triggers, so a check never sums the tables: the
-  bytes stored now, and today's totals:
+  bytes stored now, and today's totals. New bytes a day are those that arrived today and those of the
+  uploads under way; one given up no longer counts (D68):
   - at 80% of any threshold, alert the operator;
   - at 100%, refuse new requests and uploads with one plain sentence, such as "Almond Transfer Lite is
     busy today. Please try again tomorrow." Downloads and deletion keep working.

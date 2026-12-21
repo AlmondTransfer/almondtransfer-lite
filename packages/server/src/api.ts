@@ -230,6 +230,8 @@ interface RequestRow {
   max_bytes: number;
   max_files: number;
   downloads_per_file: number;
+  /** Every file ever started on it, given up or not. */
+  files_started: number;
 }
 
 interface FileRow {
@@ -241,6 +243,8 @@ interface FileRow {
   upload_id: string;
   upload_token_hash: Uint8Array;
   state: "uploading" | "complete" | "aborted" | "deleted";
+  /** When its sender last asked for part URLs, or started it. */
+  active_at: number | null;
   downloads_left: number;
   /** When the file is deleted; set when it arrives. */
   kept_until: number | null;
@@ -266,7 +270,8 @@ async function findFile(db: Sql, id: string): Promise<FileRow> {
     db,
     sql(
       `SELECT f.id, f.request_id, f.body_size, f.part_size, f.part_count, f.upload_id,
-              f.upload_token_hash, f.state, f.downloads_left, f.expires_at AS kept_until,
+              f.upload_token_hash, f.state, f.active_at, f.downloads_left,
+              f.expires_at AS kept_until,
               r.expires_at AS link_expires_at, r.closed_at, r.owner_token_hash
        FROM files f JOIN requests r ON r.id = f.request_id
        WHERE f.id = ? AND r.deleted_at IS NULL`,
@@ -296,14 +301,20 @@ async function used(
   return { files: Number(row?.["files"]), bytes: Number(row?.["bytes"]) };
 }
 
+/** How many more files may be started: those a request allows and some to spare (D68). Without this, one
+ * sender could start and give up files without end, each start costing more than the last. */
+const startsLeft = (plan: Plan, request: RequestRow) =>
+  request.max_files + plan.spareStarts - request.files_started;
+
 /** Refuses a new file of `size` bytes if the request has no room for it. */
 async function checkRoom(
-  db: Sql,
+  deps: Deps,
   request: RequestRow,
   size: number,
 ): Promise<void> {
-  const { files, bytes } = await used(db, request.id);
-  if (files >= request.max_files) throw refuse(409, "too-many-files");
+  const { files, bytes } = await used(deps.db, request.id);
+  if (files >= request.max_files || startsLeft(deps.plan, request) <= 0)
+    throw refuse(409, "too-many-files");
   if (bytes + size > request.max_bytes) throw refuse(409, "too-large");
 }
 
@@ -626,7 +637,10 @@ async function getRequest(
       maxFiles: found.max_files,
       downloadsPerFile: found.downloads_per_file,
     },
-    filesLeft: Math.max(0, found.max_files - files),
+    filesLeft: Math.max(
+      0,
+      Math.min(found.max_files - files, startsLeft(deps.plan, found)),
+    ),
     bytesLeft: Math.max(0, found.max_bytes - bytes),
   } satisfies RequestForSender);
 }
@@ -645,7 +659,7 @@ async function createFile(
   const found = await findRequest(deps.db, id);
   notExpired(found.expires_at, now);
   if (found.closed_at !== null) throw refuse(409, "closed");
-  await checkRoom(deps.db, found, size);
+  await checkRoom(deps, found, size);
   // One check covers the files sent together: the first of a delivery to this request needs it.
   if (await newDelivery(deps.db, id, deliveryId))
     await checkHuman(deps, body["check"]);
@@ -669,10 +683,12 @@ async function createFile(
   const [inserted] = await deps.db.batch([
     sql(
       `INSERT INTO files (id, request_id, delivery_id, created_at, size, body_size, part_size,
-                          part_count, upload_id, upload_token_hash, state, downloads_left, last_event)
-       SELECT ?, r.id, ?, ?, ?, ?, ?, ?, ?, ?, 'uploading', r.downloads_per_file, ?
+                          part_count, upload_id, upload_token_hash, state, active_at,
+                          downloads_left, last_event)
+       SELECT ?, r.id, ?, ?, ?, ?, ?, ?, ?, ?, 'uploading', ?, r.downloads_per_file, ?
        FROM requests r
        WHERE r.id = ? AND r.deleted_at IS NULL AND r.closed_at IS NULL AND r.expires_at > ?
+         AND r.files_started < r.max_files + ?
          AND (SELECT count(*) FROM files f WHERE f.request_id = r.id AND f.state IN ${LIVE})
              < r.max_files
          AND (SELECT coalesce(sum(f.size), 0) FROM files f WHERE f.request_id = r.id AND f.state IN ${LIVE})
@@ -687,9 +703,11 @@ async function createFile(
       partCount,
       uploadId,
       await sha256(uploadToken),
+      now,
       event,
       id,
       now,
+      plan.spareStarts,
       size,
     ),
     sql(
@@ -706,7 +724,7 @@ async function createFile(
     const again = await findRequest(deps.db, id);
     notExpired(again.expires_at, now);
     if (again.closed_at !== null) throw refuse(409, "closed");
-    await checkRoom(deps.db, again, size);
+    await checkRoom(deps, again, size);
     throw refuse(409, "too-many-files");
   }
   return json(201, {
@@ -752,6 +770,8 @@ async function uploadingFile(
   return file;
 }
 
+const ACTIVE_NOTED_EVERY = 5 * 60 * 1000;
+
 async function partUrls(
   request: Request,
   deps: Deps,
@@ -768,6 +788,15 @@ async function partUrls(
     file.link_expires_at,
     now,
   );
+  // Its sender is still here: noted now and then, not at every call, as each note is a write.
+  if (now - (file.active_at ?? 0) > ACTIVE_NOTED_EVERY)
+    await deps.db.batch([
+      sql(
+        `UPDATE files SET active_at = ? WHERE id = ? AND state = 'uploading'`,
+        now,
+        id,
+      ),
+    ]);
   const key = objectKey(file.request_id, file.id);
   const urls: string[] = [];
   for (let part = first; part < first + count; part++) {
@@ -807,20 +836,18 @@ async function completeFile(
   if (etags.length !== file.part_count) throw badRequest();
 
   const key = objectKey(file.request_id, file.id);
-  if (
-    !(await deps.storage.finishUpload(key, file.upload_id, etags as string[]))
-  )
-    throw refuse(409, "upload-incomplete");
+  const finished = await deps.storage.finishUpload(
+    key,
+    file.upload_id,
+    etags as string[],
+  );
+  // Asked twice, as after an answer lost on its way back, a bucket may say it knows no such upload:
+  // the object is there if the first time worked.
+  const stored = await deps.storage.size(key);
+  if (!finished && stored === undefined) throw refuse(409, "upload-incomplete");
   // The bucket checks each part's length; this checks the whole (L7).
-  if ((await deps.storage.size(key)) !== file.body_size) {
-    await deps.storage.remove(key);
-    await deps.db.batch([
-      sql(
-        `UPDATE files SET state = 'aborted', gone_at = ? WHERE id = ? AND state = 'uploading'`,
-        deps.now(),
-        id,
-      ),
-    ]);
+  if (stored !== file.body_size) {
+    await giveUp(deps, id);
     throw refuse(409, "size-mismatch");
   }
   const event = newId();
@@ -849,10 +876,28 @@ async function completeFile(
     ),
   ]);
   if (!updated?.length) {
+    // Another call may have completed the same file first: its object stays.
+    const [other] = await rows(
+      deps.db,
+      sql(`SELECT state FROM files WHERE id = ?`, id),
+    );
+    if (other?.["state"] === "complete") return done();
     await deps.storage.remove(key);
     throw refuse(409, "not-uploading");
   }
   return done();
+}
+
+/** Ends an upload, which frees its place, then removes whatever the bucket holds of it, finished or not.
+ * Marked first, so a file completed at the same moment keeps its object. */
+async function giveUp(deps: Deps, id: string): Promise<void> {
+  await deps.db.batch([
+    sql(
+      `UPDATE files SET state = 'aborted' WHERE id = ? AND state = 'uploading'`,
+      id,
+    ),
+  ]);
+  await removeObjects(deps, notGone(1, "AND id = ?", id));
 }
 
 /** The sender gives up on a file, which frees its place. */
@@ -864,19 +909,7 @@ async function abortFile(
   const body = await readBody(request, ["uploadToken"]);
   const file = await findFile(deps.db, id);
   await checkToken(body["uploadToken"], file.upload_token_hash);
-  if (file.state === "uploading") {
-    await deps.storage.abortUpload(
-      objectKey(file.request_id, file.id),
-      file.upload_id,
-    );
-    await deps.db.batch([
-      sql(
-        `UPDATE files SET state = 'aborted', gone_at = ? WHERE id = ? AND state = 'uploading'`,
-        deps.now(),
-        id,
-      ),
-    ]);
-  }
+  if (file.state === "uploading") await giveUp(deps, id);
   return done();
 }
 

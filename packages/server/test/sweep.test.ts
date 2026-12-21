@@ -13,6 +13,8 @@
 //   file through files_by_request; an earlier version of the check missed that). Leaving out
 //   files_complete_by_expiry still passes: files_by_expiry (0002) serves the query, though it also
 //   reads the files already deleted.
+// - "gone quiet" (2026-12-21): with the sweep leaving quiet uploads, as before; and with part URLs not
+//   noted as the sender's activity (the one at work was cancelled too).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultPlan } from "../src/plan.ts";
@@ -199,6 +201,53 @@ test("an upload never finished is cancelled once its link stops taking files", a
     (await files(server, open)).map(({ state, gone }) => [state, gone]),
     [["uploading", 0]],
   );
+  assert.deepEqual(server.errors, []);
+});
+
+test("an upload whose sender has gone quiet is cancelled, which frees its place; one still at work goes on (D68)", async () => {
+  const server = newServer();
+  const requester = await newRequester();
+  const quiet = await createRequest(server, requester, { maxFiles: 1 });
+  const busy = await createRequest(server, requester, { maxFiles: 1 });
+  const start = (id: string) =>
+    server.call("POST", `/api/requests/${id}/files`, {
+      size: 10,
+      deliveryId: delivery(),
+    });
+  const left = async (id: string) =>
+    (await server.call("GET", `/api/requests/${id}`)).body.filesLeft;
+  assert.equal((await start(quiet)).status, 201);
+  const working = await start(busy);
+  assert.equal(await left(quiet), 0);
+
+  // The one at work asks for part URLs every 20 minutes, the other never again.
+  const quietAfter = defaultPlan.quietUploadSeconds * 1000;
+  for (let passed = 0; passed < quietAfter - 1;) {
+    const step = Math.min(20 * MINUTE, quietAfter - 1 - passed);
+    server.advance(step);
+    passed += step;
+    const parts = await server.call(
+      "POST",
+      `/api/files/${working.body.fileId as string}/parts`,
+      { uploadToken: working.body.uploadToken, first: 1, count: 1 },
+    );
+    assert.equal(parts.status, 200);
+  }
+  assert.deepEqual(await sweep(server.deps, 50), { removed: 0, failed: 0 });
+  server.advance(1);
+  assert.deepEqual(await sweep(server.deps, 50), { removed: 1, failed: 0 });
+  assert.deepEqual(
+    (await files(server, quiet)).map(({ state, gone }) => [state, gone]),
+    [["aborted", 1]],
+  );
+  assert.deepEqual(await uploadsUnder(`files/${quiet}/`), []);
+  assert.deepEqual(
+    (await files(server, busy)).map(({ state, gone }) => [state, gone]),
+    [["uploading", 0]],
+  );
+  assert.equal((await uploadsUnder(`files/${busy}/`)).length, 1);
+  assert.equal(await left(quiet), 1);
+  await sendFile(server, quiet, requester, randomBytes(10));
   assert.deepEqual(server.errors, []);
 });
 

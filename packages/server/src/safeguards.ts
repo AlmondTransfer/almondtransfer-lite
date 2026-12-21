@@ -27,18 +27,22 @@ export async function gauges(
   deps: Pick<Deps, "db">,
   now: number,
 ): Promise<Record<Safeguard, number>> {
-  const [stored, today] = await deps.db.batch([
-    sql(`SELECT value FROM gauges WHERE name = 'stored_bytes'`),
+  const [kept, today] = await deps.db.batch([
+    sql(`SELECT name, value FROM gauges`),
     sql(
       `SELECT type, count, bytes FROM usage_daily WHERE day = ?`,
       utcDay(now),
     ),
   ]);
+  const gauge = (name: string) =>
+    Number(kept?.find((row) => row["name"] === name)?.["value"] ?? 0);
   const of = (type: string, field: "count" | "bytes") =>
     Number(today?.find((row) => row["type"] === type)?.[field] ?? 0);
   return {
-    storedBytes: Number(stored?.[0]?.["value"] ?? 0),
-    newBytesPerDay: of("upload_started", "bytes"),
+    storedBytes: gauge("stored_bytes"),
+    // What arrived today and what is on its way. An upload given up no longer counts, or starting and
+    // dropping large files would use up the day without sending a byte.
+    newBytesPerDay: of("upload_completed", "bytes") + gauge("uploading_bytes"),
     requestsPerDay: of("request_created", "count"),
     downloadsPerDay: of("download_issued", "count"),
   };
