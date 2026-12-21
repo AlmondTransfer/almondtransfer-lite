@@ -333,7 +333,9 @@ a job that runs only `docker build`, and tests those bytes with `pnpm test:compo
 (`COMPOSE_TEST_IMAGE=loaded`). On a version tag (`v1.2.3`) on a commit of `main`, a third job pushes them
 to `ghcr.io/almondtransfer/almondtransfer-lite` as `1.2.3`, `1.2` and `1`, with a signed record of the
 build (GitHub's artifact attestations). Only that job may write packages, and it runs no code of the
-project's.
+project's. Each architecture's image is pushed first under its own tag, `1.2.3-amd64` and `1.2.3-arm64`,
+and the version's tags name those two. The package page lists them as separate versions, but deleting
+either one breaks the download on that architecture. Only versions with no tag are safe to delete.
 
 **Without Docker**, the Node server runs on its own (`main.ts` lists its settings): build the pages with
 the bucket's origin (`BUCKET_ORIGIN=… pnpm build`, "The pages"; with the bot check also `CHECK_ORIGIN`,
