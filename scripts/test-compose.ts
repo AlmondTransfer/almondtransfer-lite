@@ -3,6 +3,8 @@
 // (selfhost/compose.test.yaml). It checks that:
 //   1. a wrong DOMAIN stops the container, saying why
 //   2. it starts, sets up its storage, and serves the page with the files' address in its policy
+//      A request for "//" does not stop it. Seen failing on 2026-12-21 with the image 1.0.0, whose app
+//      ended at one
 //   3. pnpm test:deployed passes against it in three browsers: the pages, a transfer through its storage,
 //      and the storage's CORS rule
 //   4. a forged X-Forwarded-For makes no new visitor: the per-visitor limit still refuses. Seen failing on
@@ -162,6 +164,16 @@ try {
   assert.ok(page.includes(`connect-src 'self' ${FILES};`), "the page's policy");
   assert.ok(!page.includes("bucket.invalid"));
   check("it starts and serves the page, its policy naming the files' address");
+
+  const container = compose("ps", "-q", SERVICE);
+  const startedAt = () =>
+    run("docker", ["inspect", "--format", "{{.State.StartedAt}}", container]);
+  const since = startedAt();
+  await call(`${APP}//`).catch(() => undefined); // whatever is answered, it must still run
+  await sleep(1000);
+  assert.equal((await call(`${APP}/`)).status, 200);
+  assert.equal(startedAt(), since, "it started again");
+  check("a request for // does not stop it");
 
   deployedTests();
   check("the deployed tests pass against it");

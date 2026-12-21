@@ -36,6 +36,15 @@ const pageHeaders = {
   "strict-transport-security": "max-age=31536000",
 };
 
+/** The path asked for, or undefined if the request does not name one: any text can come here, and `//`
+ * is not an address on its own, so a path is only ever read after an origin. */
+export function pathOf(message: IncomingMessage): string | undefined {
+  const url = message.url ?? "";
+  return url.startsWith("/")
+    ? new URL(`http://localhost${url}`).pathname
+    : undefined;
+}
+
 function toRequest(message: IncomingMessage): Request {
   const headers = new Headers();
   for (const [name, value] of Object.entries(message.headers)) {
@@ -48,7 +57,7 @@ function toRequest(message: IncomingMessage): Request {
     init.body = Readable.toWeb(message) as ReadableStream<Uint8Array>;
     init.duplex = "half";
   }
-  return new Request(`http://localhost${message.url ?? "/"}`, init);
+  return new Request(`http://localhost${message.url ?? ""}`, init);
 }
 
 async function send(response: Response, out: ServerResponse): Promise<void> {
@@ -68,9 +77,9 @@ async function staticFile(
     return undefined;
   }
   if (path.endsWith("/")) path += "index.html";
-  if (path === "/_headers") return undefined; // settings for Workers, not a page
   const file = resolve(root, `.${path}`);
   if (!file.startsWith(root + sep)) return undefined;
+  if (file === join(root, "_headers")) return undefined; // settings for Workers, not a page
   try {
     return (await stat(file)).isFile() ? file : undefined;
   } catch {
@@ -98,8 +107,7 @@ export interface CheckPage {
 function checkServer(check: CheckPage) {
   const page = readFileSync(join(check.dir, "index.html"));
   const headers = headersFile(join(check.dir, "_headers"));
-  return (message: IncomingMessage, out: ServerResponse) => {
-    const pathname = new URL(message.url ?? "/", "http://localhost").pathname;
+  return (pathname: string, message: IncomingMessage, out: ServerResponse) => {
     const method = message.method ?? "GET";
     if (pathname !== "/" || (method !== "GET" && method !== "HEAD")) {
       out.writeHead(404, { ...headers, "content-type": types[".txt"] });
@@ -139,9 +147,12 @@ export function nodeHandler(
     );
   };
   const root = staticDir === undefined ? undefined : resolve(staticDir);
-  const serve = async (message: IncomingMessage, out: ServerResponse) => {
+  const serve = async (
+    pathname: string,
+    message: IncomingMessage,
+    out: ServerResponse,
+  ) => {
     try {
-      const pathname = new URL(message.url ?? "/", "http://localhost").pathname;
       if (pathname.startsWith("/api/")) {
         await send(
           await handle(toRequest(message), deps, visitorOf(message)),
@@ -195,10 +206,15 @@ export function nodeHandler(
     }
   };
   return (message: IncomingMessage, out: ServerResponse): void => {
-    if (checkPage && message.headers.host?.toLowerCase() === checkPage.host) {
-      checkPage.serve(message, out);
+    const pathname = pathOf(message);
+    if (pathname === undefined) {
+      out.writeHead(400, { ...pageHeaders, connection: "close" }).end();
       return;
     }
-    void serve(message, out);
+    if (checkPage && message.headers.host?.toLowerCase() === checkPage.host) {
+      checkPage.serve(pathname, message, out);
+      return;
+    }
+    void serve(pathname, message, out);
   };
 }

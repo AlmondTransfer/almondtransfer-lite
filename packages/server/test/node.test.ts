@@ -21,10 +21,14 @@
 //   with it never believed.
 // - "the bot check's page": on 2026-12-18, with the check page served for every host; and with the
 //   check host given the app's files and API.
+// - "served with their types": on 2026-12-21, with _headers known by its path's text, as before: asked
+//   for as "/assets/..%2F_headers", it was served.
+// - "no request stops the server": on 2026-12-21, as main.ts was: "GET //" ended the process.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -131,9 +135,12 @@ test("the built pages are served with their types and safe headers", async () =>
   const head = await raw("HEAD", "/app.js");
   assert.deepEqual([head.status, head.text], [200, ""]);
   assert.equal((await raw("GET", "/missing.js")).status, 404);
-  const settings = await raw("GET", "/_headers"); // for Workers, not a page
-  assert.equal(settings.status, 404);
-  assert.ok(!settings.text.includes("X-SETTINGS-NOT-A-PAGE"));
+  // For Workers, not a page, however its path is written.
+  for (const path of ["/_headers", "//_headers", "/assets/..%2F_headers"]) {
+    const settings = await raw("GET", path);
+    assert.equal(settings.status, 404, path);
+    assert.ok(!settings.text.includes("X-SETTINGS-NOT-A-PAGE"), path);
+  }
   assert.equal((await raw("POST", "/app.js", "x")).status, 405);
   // As on Workers: pages are asked for again and answer 304 when unchanged; so are other files (D49).
   assert.equal(home.headers["cache-control"], "no-cache, no-transform");
@@ -306,4 +313,98 @@ test("the bot check's page is served for its own host alone, with its headers, a
     (await raw("GET", "/", undefined, at)).text,
     "<!doctype html><title>home</title>",
   );
+});
+
+/** Writes `text` to a port as it is, and returns the first line answered, or "" if none came. */
+function wire(at: number, text: string, hangUp = false): Promise<string> {
+  return new Promise((resolve) => {
+    let got = "";
+    const socket = connect(at, "127.0.0.1", () => {
+      socket.write(text, () => {
+        if (hangUp) socket.destroy();
+      });
+    });
+    socket.setTimeout(5_000, () => socket.destroy());
+    socket.on("data", (chunk) => {
+      got += chunk.toString("latin1");
+      socket.end();
+    });
+    socket.on("error", () => undefined); // a refused or cut connection answers ""
+    socket.on("close", () => {
+      resolve(got.split("\r\n")[0] ?? "");
+    });
+  });
+}
+
+test("no request stops the server: main.ts, as it runs, answers odd ones and goes on", async () => {
+  const free = createServer();
+  await new Promise<void>((resolve) => free.listen(0, "127.0.0.1", resolve));
+  const at = (free.address() as AddressInfo).port;
+  await new Promise((resolve) => free.close(resolve));
+  const main = new URL("../src/main.ts", import.meta.url).pathname;
+  const run = spawn(process.execPath, [main], {
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(at),
+      DATABASE: ":memory:",
+      STATIC_DIR: pages,
+      CHECK_DIR: checkDir,
+      CHECK_HOST,
+    },
+  });
+  let said = "";
+  run.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
+  run.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
+  try {
+    const up = () => wire(at, "GET / HTTP/1.1\r\nHost: app.test\r\n\r\n");
+    for (let i = 0; i < 100 && !(await up()).includes("200"); i++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(await up(), "HTTP/1.1 200 OK", said);
+
+    const targets = [
+      ["//", "200|404"], // the first page, or nothing at the check page's host
+      ["///", "200|404"],
+      ["/\\", "200|404"],
+      ["//[", "404"],
+      ["//app.test/", "404"],
+      ["//app.test/api/ping", "404"],
+      ["http://", "400"],
+      ["http://app.test/", "400"],
+      ["*", "400"],
+    ] as const;
+    for (const host of ["app.test", CHECK_HOST, "[", ""])
+      for (const [target, status] of targets) {
+        const answer = await wire(
+          at,
+          `GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n`,
+        );
+        assert.match(
+          answer,
+          new RegExp(`^HTTP/1\\.1 (${status}) `),
+          `${target} at "${host}"\n${said}`,
+        );
+      }
+    // A sender who hangs up in the middle of a call, before and after it is answered.
+    const cut =
+      "POST /api/requests HTTP/1.1\r\nHost: app.test\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{";
+    await wire(at, cut, true);
+    await wire(at, "GET /app.js HTTP/1.1\r\nHost: app.test\r\n\r\n", true);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    assert.equal(run.exitCode, null, said);
+    assert.equal(await up(), "HTTP/1.1 200 OK", said);
+    // The API answers and is logged by its path, without what follows it.
+    assert.equal(
+      await wire(
+        at,
+        "GET /api/nothing?MARKER-QUERY HTTP/1.1\r\nHost: app.test\r\n\r\n",
+      ),
+      "HTTP/1.1 404 Not Found",
+    );
+    assert.match(said, /^GET \/api\/nothing 404$/m);
+    assert.ok(!said.includes("MARKER-QUERY"), said);
+  } finally {
+    run.kill();
+  }
 });

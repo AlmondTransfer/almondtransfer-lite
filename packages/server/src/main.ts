@@ -13,7 +13,7 @@
 // minute it runs the sweep (sweep.ts).
 import { createServer } from "node:http";
 import { humanCheck } from "./human.ts";
-import { nodeHandler } from "./node.ts";
+import { nodeHandler, pathOf } from "./node.ts";
 import { planWith } from "./plan.ts";
 import { openSqlite } from "./sqlite.ts";
 import { s3Storage } from "./storage.ts";
@@ -95,8 +95,8 @@ setInterval(() => {
 }, 60_000);
 
 const server = createServer((message, out) => {
-  const path = new URL(message.url ?? "/", "http://localhost").pathname;
-  if (path.startsWith("/api/"))
+  const path = pathOf(message);
+  if (path?.startsWith("/api/"))
     out.on("finish", () => {
       console.log(`${message.method ?? ""} ${path} ${String(out.statusCode)}`);
     });
