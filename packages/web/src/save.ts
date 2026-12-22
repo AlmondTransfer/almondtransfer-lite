@@ -42,8 +42,15 @@ export async function startSaving(name: string, size: number): Promise<Saving> {
     }
     return {
       async save(stream) {
+        let writable: FileSystemWritableFileStream;
+        try {
+          writable = await handle.createWritable();
+        } catch {
+          await stream.cancel(); // or the download would go on, unread
+          throw new ClientError("cannot-save");
+        }
         // pipeTo closes the file on success; on any error it aborts it, which keeps nothing.
-        await stream.pipeTo(await handle.createWritable());
+        await stream.pipeTo(writable);
       },
     };
   }

@@ -47,6 +47,9 @@
 //   password, and, separately, saying "1 downloads".
 // - "the first page", what is chosen at first (2026-12-19, Chromium): with the largest of each chosen,
 //   as before; and with the kept time starting at the largest while 1 day is chosen.
+// - "turns its own text around" (2026-12-21): with the inbox showing names as they were sent, as before.
+// - "the save dialog" (2026-12-21): with a place that cannot be written left to fail as a download does.
+// - "the page asks before it is left" (2026-12-21): with copying taken as done when it was asked for.
 // - "a wrong inbox link" (2026-12-21): with inbox.ts saving the link before it had opened the inbox, as
 //   before: the inbox's own secret was replaced, and its files could not be opened again.
 import { spawnSync } from "node:child_process";
@@ -526,10 +529,74 @@ test("the save dialog: the file is written where the dialog says", async ({
     expect(written).toBe(sha256(disk.files["one-m.pdf"] ?? Buffer.alloc(0)));
     // Straight to the chosen file, not through the app's storage.
     expect(added(before, await inStorage(page))).toEqual([]);
+
+    // A place that cannot be written: the page says so, and the download stops.
+    await page.evaluate(() => {
+      (
+        window as unknown as { showSaveFilePicker: unknown }
+      ).showSaveFilePicker = () =>
+        Promise.resolve({
+          createWritable: () =>
+            Promise.reject(new DOMException("", "NotAllowedError")),
+        });
+    });
+    await row.getByRole("button", { name: "Download" }).click();
+    await expect(row.locator(".dlv-progress")).toContainText(
+      "This browser can't save files here.",
+    );
   } finally {
     await sender.close();
     await requester.close();
     rmSync(disk.root, { recursive: true, force: true });
+  }
+});
+
+test("a name that turns its own text around is shown and saved as what it is", async ({
+  browser,
+  playwright,
+  browserName,
+}) => {
+  const requester = await requesterBrowser(playwright[browserName]);
+  const sender = await browser.newContext({ baseURL: BASE });
+  try {
+    const page = await requester.context.newPage();
+    const { share, id } = await ask(page);
+    const sending = await sender.newPage();
+    await sending.goto(share);
+    const choose = sending.locator("input[type=file]:not([webkitdirectory])");
+    // Shown as it is, this reads "invoice exe.pdf".
+    const name = "invoice \u202efdp.exe";
+    const one = { name, mimeType: "", buffer: Buffer.from("MZ") };
+    await choose.setInputFiles(one);
+    await sending.locator("button.send").click();
+    await expect(sending.locator(".sent-title")).toHaveText("Sent.");
+    await sending.locator("button.more").click();
+    await choose.setInputFiles([one, { ...one, name: "two.txt" }]);
+    await sending.locator("button.send").click();
+    await expect(sending.locator(".sent-title")).toHaveText("Sent.");
+
+    await page.goto(`/o/${id}`);
+    const rows = page.locator(".dlv");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1).locator(".dlv-name")).toHaveText(
+      "invoice _fdp.exe",
+    );
+    await expect(rows.nth(1).locator(".badge")).toHaveText("EXE");
+    await rows.nth(0).locator("summary").click();
+    await expect(rows.nth(0).locator(".tree .name")).toHaveText([
+      "invoice _fdp.exe",
+      "two.txt",
+    ]);
+    expect((await download(page, 1, "Download")).name).toBe("invoice _fdp.exe");
+    const zip = await download(page, 0, "Download all");
+    expect(Object.keys(readZip(zip.path)).sort()).toEqual([
+      "invoice _fdp.exe",
+      "two.txt",
+    ]);
+    expect(await page.locator("main").textContent()).not.toContain("\u202e");
+  } finally {
+    await sender.close();
+    await requester.close();
   }
 });
 
@@ -829,14 +896,27 @@ test("the page asks before it is left while leaving would lose something, and on
   const requester = await requesterBrowser(playwright[browserName]);
   const sender = await browser.newContext({ baseURL: BASE });
   try {
+    // A real Chromium lets a click copy; the one that runs tests has to be told to.
+    if (browserName === "chromium")
+      await requester.context.grantPermissions(["clipboard-write"]);
     // The links page, until the inbox link is copied.
     const links = await requester.context.newPage();
     const { share, id } = await ask(links);
     expect(await asksToLeave(links)).toBe(true);
     await links.getByRole("button", { name: "Copy link to share" }).click();
     expect(await asksToLeave(links)).toBe(true);
+    // A browser that refuses to copy has not copied it: the page still asks.
+    await links.evaluate(() => {
+      const writeText = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = (text) => {
+        navigator.clipboard.writeText = writeText;
+        return Promise.reject(new Error(`refused ${String(text.length)}`));
+      };
+    });
     await links.getByRole("button", { name: "Copy inbox link" }).click();
-    expect(await asksToLeave(links)).toBe(false);
+    expect(await asksToLeave(links)).toBe(true);
+    await links.getByRole("button", { name: "Copy inbox link" }).click();
+    await expect.poll(() => asksToLeave(links)).toBe(false); // once it is copied
 
     // With a password, until the password is copied too.
     const locked = await requester.context.newPage();
@@ -847,7 +927,7 @@ test("the page asks before it is left while leaving would lose something, and on
     await locked.getByRole("button", { name: "Copy inbox link" }).click();
     expect(await asksToLeave(locked)).toBe(true);
     await locked.getByRole("button", { name: "Copy password" }).click();
-    expect(await asksToLeave(locked)).toBe(false);
+    await expect.poll(() => asksToLeave(locked)).toBe(false);
 
     // The send page, once a file is chosen; not once it is taken out again.
     const choosing = await sender.newPage();

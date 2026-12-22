@@ -76,21 +76,25 @@ export async function decryptBody(
   card: Card,
 ): Promise<ReadableStream<Uint8Array>> {
   const reader = ciphertext.getReader();
-  let buffered: Uint8Array = new Uint8Array(0);
-  let headerLength: number | undefined;
-  while ((headerLength = ageHeaderLength(buffered)) === undefined) {
-    const { done, value } = await reader.read();
-    if (done) throw new Error("the file ended inside its header");
-    buffered = concat(buffered, value);
+  try {
+    let buffered: Uint8Array = new Uint8Array(0);
+    let headerLength: number | undefined;
+    while ((headerLength = ageHeaderLength(buffered)) === undefined) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error("the file ended inside its header");
+      buffered = concat(buffered, value);
+    }
+    if (!equal(sha256(buffered.subarray(0, headerLength)), card.header))
+      throw new Error("this file is not the one its card names");
+    const decrypter = new Decrypter();
+    decrypter.addIdentity(identity);
+    const plaintext = await decrypter.decrypt(prepend(buffered, reader));
+    return plaintext.pipeThrough(expectLength(card.size));
+  } catch (error) {
+    // Refused before any of it is read: the rest is not downloaded.
+    await reader.cancel().catch(() => undefined);
+    throw error;
   }
-  if (!equal(sha256(buffered.subarray(0, headerLength)), card.header)) {
-    await reader.cancel();
-    throw new Error("this file is not the one its card names");
-  }
-  const decrypter = new Decrypter();
-  decrypter.addIdentity(identity);
-  const plaintext = await decrypter.decrypt(prepend(buffered, reader));
-  return plaintext.pipeThrough(expectLength(card.size));
 }
 
 function prepend(

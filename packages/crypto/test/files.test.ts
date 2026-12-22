@@ -162,6 +162,39 @@ describe("attacks", () => {
     );
   });
 
+  // Seen failing on 2026-12-21 as decryptBody was: only the second was cancelled, so the rest of a
+  // refused file went on arriving.
+  test("a file refused by its header is not read further, and its download is cancelled", async () => {
+    const { body, card } = await a;
+    const info = await openCard(card, request.identity, request.uploadKey);
+    for (const [what, bytes] of [
+      ["a header that never ends", randomBytes(4 * 65536).fill(0x61)],
+      ["another file", (await b).body],
+      [
+        "a header whose end is malformed",
+        concat(
+          body.subarray(0, 1626),
+          randomBytes(1).fill(0x61),
+          body.subarray(1627),
+        ),
+      ],
+    ] as const) {
+      let cancelled = false;
+      let at = 0;
+      const download = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.enqueue(bytes.slice(at, (at += 16384)));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      await assert.rejects(decryptBody(download, request.identity, info), what);
+      assert.ok(cancelled, what);
+      assert.ok(at < bytes.length, what);
+    }
+  });
+
   // Seen failing on 2026-12-17 with the Poly1305 tag check disabled in @noble/ciphers: the spliced file
   // opened, as garbage.
   test("C9: a real header over another payload is refused", async () => {

@@ -1,9 +1,12 @@
 // Names for saved files and for the entries of a .zip. They come from senders, so they are made safe to
 // save on every system, and made unique within one .zip, whose writer refuses two entries with one path.
 
-// Separators, control characters, lone surrogates and the characters Windows refuses in a name.
-// eslint-disable-next-line no-control-regex
-const UNSAFE = /[/\\<>:"|?*\u0000-\u001f\u007f\u{d800}-\u{dfff}]/gu;
+// Separators, control characters, lone surrogates and the characters Windows refuses in a name; and the
+// characters that turn the direction of the text around them, with which "x\u202efdp.exe" reads
+// "xexe.pdf". Names in any script, right-to-left ones too, need none of these.
+const UNSAFE =
+  // eslint-disable-next-line no-control-regex
+  /[/\\<>:"|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\u{d800}-\u{dfff}]/gu;
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/iu;
 
 /** A name safe to save as a file, or as one folder name. */

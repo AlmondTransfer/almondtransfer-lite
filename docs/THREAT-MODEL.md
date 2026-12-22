@@ -82,7 +82,11 @@
   follows was written by strangers, and keeps everything a stranger wrote out of its subject.
 - **almondtransfer.app is its own registrable domain**, so a blocklist entry or mail-reputation hit lands
   on it alone. The controls above are launch requirements, not later work.
-- **Downloads use `Content-Disposition: attachment`** and are never rendered inline. Files are encrypted,
-  so nothing can be scanned; say so in the terms.
+- **A received file is saved, never opened by the page**: the page decrypts it and hands it to the
+  browser's downloads or the file the save dialog chose, and the bucket holds only ciphertext. Files are
+  encrypted, so nothing can be scanned; say so in the terms.
+- **A file's name is shown as it will be saved** (D70): a name can hold characters that turn the text
+  around them, with which a program reads as a document. They are replaced before the inbox shows a name,
+  saves a file or writes a .zip.
 - **An abuse address and a takedown runbook** before launch. **Built** (D50, D57).
 - **Terms of service and a privacy notice before launch**, in this project's own words (D51). Hosting encrypted content you cannot inspect has legal duties that differ by country.

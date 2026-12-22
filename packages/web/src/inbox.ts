@@ -606,7 +606,7 @@ async function show(
         ? h(
             "span",
             { class: "badge", attrs: { "aria-hidden": "true" } },
-            typeLabel(one.card.name),
+            typeLabel(safeName(one.card.name)),
           )
         : h(
             "span",
@@ -623,7 +623,10 @@ async function show(
           h(
             "span",
             { class: "dlv-name" },
-            one ? one.card.name : plural(sending.files.length, "file"),
+            // As it will be saved, so a name cannot pass for another here (names.ts).
+            one
+              ? safeName(one.card.name)
+              : plural(sending.files.length, "file"),
           ),
           unverified(),
         ),
@@ -759,7 +762,12 @@ async function show(
           h(
             "li",
             { class: indent },
-            h("span", { class: "name is-folder" }, icons.folder(), name),
+            h(
+              "span",
+              { class: "name is-folder" },
+              icons.folder(),
+              safeName(name),
+            ),
             h(
               "span",
               { class: "size" },
@@ -775,7 +783,12 @@ async function show(
           h(
             "li",
             { class: indent },
-            h("span", { class: "name" }, icons.file(), file.card.name),
+            h(
+              "span",
+              { class: "name" },
+              icons.file(),
+              safeName(file.card.name),
+            ),
             h("span", { class: "size" }, size(file.card.size)),
           ),
         );

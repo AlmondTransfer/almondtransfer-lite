@@ -127,7 +127,7 @@ export async function copy(
   text: string,
   from: HTMLButtonElement,
   shown?: Element,
-) {
+): Promise<boolean> {
   const label = from.childNodes[0];
   try {
     await navigator.clipboard.writeText(text);
@@ -138,8 +138,10 @@ export async function copy(
         label.textContent = before;
       }, 2000);
     }
+    return true;
   } catch {
     if (shown) getSelection()?.selectAllChildren(shown);
+    return false;
   }
 }
 

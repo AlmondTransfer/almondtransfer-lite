@@ -187,8 +187,9 @@ hashes what it receives with SHA-256 and compares it in constant time with the s
 - Decoders reject: wrong lengths, non-canonical base64url, unknown version bytes, JSON with missing or
   extra fields, and values over the size limits.
 - Name, path, type and message are untrusted text. Render them with `textContent`. When saving a file,
-  strip path separators and control characters from its name, and rebuild its folders only from the
-  checked folder names of `path`.
+  replace path separators, control characters and the characters that turn text direction (U+202A to
+  U+202E, U+2066 to U+2069) in its name, show it by that same name, and rebuild its folders only from
+  the checked folder names of `path`.
 
 ## 7. Tests (Phase 1 exit)
 

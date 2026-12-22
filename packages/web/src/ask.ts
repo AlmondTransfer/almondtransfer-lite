@@ -590,8 +590,9 @@ function readyPage(
     "Copy inbox link",
     "lime",
     () => {
-      saved("link");
-      void copy(inboxLink, inboxButton, inboxText);
+      void copy(inboxLink, inboxButton, inboxText).then((copied) => {
+        if (copied) saved("link");
+      });
     },
     icons.copy(),
   );
@@ -616,8 +617,11 @@ function readyPage(
           "Copy password",
           "lime",
           () => {
-            saved("password");
-            void copy(password, passwordButton ?? inboxButton);
+            void copy(password, passwordButton ?? inboxButton).then(
+              (copied) => {
+                if (copied) saved("password");
+              },
+            );
           },
           icons.copy(),
         );

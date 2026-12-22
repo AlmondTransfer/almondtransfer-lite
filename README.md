@@ -3,16 +3,16 @@
 Ask anyone for files and receive them end-to-end encrypted, with post-quantum cryptography. No accounts,
 nothing to install.
 
-> **Status: in development.** Not ready for real files. The hosted service at almondtransfer.app is not
-> live yet.
+> **Status: live** at [almondtransfer.app](https://almondtransfer.app), and as an image to
+> [host yourself](docs/SELF-HOSTING.md). No outside firm has reviewed it yet.
 
 ## How it works
 
 1. You click **Ask for files**. Your browser creates a key pair: ML-KEM-768 with X25519 (hybrid).
 2. You share the request link. Anyone with it can send you files.
 3. Their browser encrypts each file to your key before uploading. The server stores only encrypted data.
-4. Only you can open the files: in the same browser, or anywhere with your private link. Everything is
-   deleted when the request expires.
+4. Only you can open the files: in the same browser, or anywhere with your private link. Each file is
+   deleted when the time you chose is up.
 
 Files use the open [age](https://age-encryption.org) format, so you can also decrypt a download with the
 `age` command-line tool.
