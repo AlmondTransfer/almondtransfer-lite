@@ -54,6 +54,10 @@ export async function passwordRoot(
 /** A new private-link secret. */
 export const newSecret = (): Uint8Array => random(KEY_LENGTH);
 
+/** The token that adds and deletes a share's files (FORMAT.md section 1b): random, not derived, so nobody
+ * with the share's link can work it out. */
+export const newManageToken = (): Uint8Array => random(KEY_LENGTH);
+
 export interface RequesterKeys {
   /** The age hybrid identity, `AGE-SECRET-KEY-PQ-1…`. */
   identity: string;
@@ -91,7 +95,7 @@ export function senderKeys(linkKey: Uint8Array): SenderKeys {
 export const recipientOf = (identity: string): Promise<string> =>
   identityToRecipient(identity);
 
-/** What the server stores to check the owner token. */
+/** What the server stores to check the owner token, or a share's manage token. */
 export const ownerTokenHash = (ownerToken: Uint8Array): Uint8Array =>
   sha256(ownerToken);
 

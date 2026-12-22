@@ -16,6 +16,8 @@
 # Pages: asked for again each time, and never changed on the way (no analytics or other scripts added).
 /
   Cache-Control: no-cache, no-transform
+/ask
+  Cache-Control: no-cache, no-transform
 /how
   Cache-Control: no-cache, no-transform
 /faq
@@ -31,4 +33,8 @@
 /r/*
   Cache-Control: no-cache, no-transform
 /o/*
+  Cache-Control: no-cache, no-transform
+/s/*
+  Cache-Control: no-cache, no-transform
+/m/*
   Cache-Control: no-cache, no-transform

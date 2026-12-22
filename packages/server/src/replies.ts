@@ -1,8 +1,14 @@
 // What each API call answers with, for the app and the tests. Binary values are base64url text.
 
-/** POST /api/requests */
+/** POST /api/requests and /api/shares */
 export interface RequestCreated {
   requestId: string;
+  expiresAt: number;
+}
+
+/** POST /api/requests/:id/finish */
+export interface ShareFinished {
+  /** When its link stops and its files are deleted. */
   expiresAt: number;
 }
 
@@ -13,6 +19,8 @@ export interface RequestForSender {
   sealedNote: string;
   expiresAt: number;
   open: boolean;
+  /** True for a share: its link opens files and takes none (D71). */
+  share: boolean;
   limits: { maxBytes: number; maxFiles: number; downloadsPerFile: number };
   filesLeft: number;
   bytesLeft: number;
@@ -40,6 +48,8 @@ export interface PartUrls {
 export interface FileList {
   expiresAt: number;
   closed: boolean;
+  /** True for a share (D71). */
+  share: boolean;
   files: {
     fileId: string;
     /** Files sent together share it. */
@@ -49,7 +59,10 @@ export interface FileList {
     expiresAt: number;
     bodySize: number;
     card: string;
-    downloadsLeft: number;
+    /** Downloads issued so far. */
+    downloads: number;
+    /** null: no limit. */
+    downloadsLeft: number | null;
   }[];
 }
 
@@ -57,7 +70,8 @@ export interface FileList {
 export interface DownloadIssued {
   url: string;
   bodySize: number;
-  downloadsLeft: number;
+  /** null: no limit. */
+  downloadsLeft: number | null;
 }
 
 /** complete, abort, close, delete and remove */

@@ -168,11 +168,12 @@ test("a takedown again, after a part of one, or after the owner's delete, change
   assert.deepEqual(server.errors, []);
 });
 
-test("only a request link, an inbox link or an id is taken, and never what follows #", () => {
+test("only a request link, an inbox link, a share link or an id is taken, and never what follows #", () => {
   const id = "AbCdEfGhIjKlMnOpQrSt_-";
   assert.equal(requestIdFrom(id), id);
   assert.equal(requestIdFrom(`https://example.app/r/${id}#key-part`), id);
   assert.equal(requestIdFrom(`  https://example.app/o/${id}#secret  `), id);
+  assert.equal(requestIdFrom(`https://example.app/s/${id}#secret`), id);
   for (const bad of [
     "",
     "AbCdEf",

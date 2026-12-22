@@ -10,6 +10,7 @@ import { AwsClient } from "aws4fetch";
 import { createTestHarness, type TestHarness } from "wrangler";
 import {
   encryptBody,
+  newManageToken,
   newSecret,
   ownerTokenHash,
   recipientOf,
@@ -227,6 +228,48 @@ export async function createRequest(
   return reply.body.requestId as string;
 }
 
+/** What the sharer's browser makes: a requester's keys, a manage token, and the API's create body. */
+export async function newSharer() {
+  const requester = await newRequester({
+    name: "Lease papers",
+    message: "The signed copies are inside.",
+  });
+  const manageToken = newManageToken();
+  const {
+    recipient,
+    ownerTokenHash: owner,
+    sealedNote,
+  } = requester.createBody();
+  return {
+    ...requester,
+    manageToken64: toBase64url(manageToken),
+    shareBody: (choices: Record<string, unknown> = {}) => ({
+      recipient,
+      ownerTokenHash: owner,
+      manageTokenHash: toBase64url(ownerTokenHash(manageToken)),
+      sealedNote,
+      expiresIn: 24 * 60 * 60,
+      downloadsPerFile: 5,
+      ...choices,
+    }),
+  };
+}
+export type Sharer = Awaited<ReturnType<typeof newSharer>>;
+
+export async function createShare(
+  server: Server,
+  sharer: Sharer,
+  choices: Record<string, unknown> = {},
+): Promise<string> {
+  const reply = await server.call(
+    "POST",
+    "/api/shares",
+    sharer.shareBody(choices),
+  );
+  assert.equal(reply.status, 201, JSON.stringify(reply.body));
+  return reply.body.requestId as string;
+}
+
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream({
     start(controller) {
@@ -285,6 +328,8 @@ export async function sendFile(
   plaintext: Uint8Array,
   name = "file.bin",
   deliveryId = delivery(),
+  /** A share's manage token, as base64url. */
+  manageToken?: string,
 ) {
   const { body, card } = await encryptFile(requester, plaintext, name);
   const started = await server.call(
@@ -293,6 +338,7 @@ export async function sendFile(
     {
       size: plaintext.length,
       deliveryId,
+      ...(manageToken !== undefined && { manageToken }),
     },
   );
   assert.equal(started.status, 201, JSON.stringify(started.body));

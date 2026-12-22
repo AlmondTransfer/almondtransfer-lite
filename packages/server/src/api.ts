@@ -19,14 +19,9 @@ import {
   HumanCheckUnavailable,
   type HumanCheck,
 } from "./human.ts";
-import type { Plan } from "./plan.ts";
+import { NO_LIMIT, type Plan } from "./plan.ts";
 import { notGone, objectKey, removeObjects } from "./remove.ts";
-import {
-  countRequest,
-  oneVisitor,
-  type Limiter,
-  type RateKind,
-} from "./rate.ts";
+import { countToday, oneVisitor, type Limiter, type RateKind } from "./rate.ts";
 import { mailReport } from "./report-mail.ts";
 import { guard } from "./safeguards.ts";
 import type {
@@ -38,6 +33,7 @@ import type {
   Refused,
   RequestCreated,
   RequestForSender,
+  ShareFinished,
 } from "./replies.ts";
 import { rows, sql, type Sql } from "./sql.ts";
 import { StorageError, type Storage } from "./storage.ts";
@@ -222,6 +218,26 @@ async function checkToken(value: unknown, stored: Uint8Array): Promise<void> {
   if (!equal(await sha256(token), stored)) throw refuse(403, "forbidden");
 }
 
+/**
+ * Checks the right to change a request or its files: its owner token, or for a share its manage token.
+ * A share's link gives the owner token to everyone who has it, so here a share refuses that token
+ * (FORMAT.md section 1b).
+ */
+async function checkManager(
+  found: RequestRow,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const { ownerToken, manageToken } = body;
+  if (found.manage_token_hash === null) {
+    if (manageToken !== undefined) throw badRequest();
+    await checkToken(ownerToken, found.owner_token_hash);
+  } else {
+    if (ownerToken !== undefined) throw refuse(403, "forbidden");
+    await checkToken(manageToken, found.manage_token_hash);
+  }
+}
+const EITHER_TOKEN = ["ownerToken", "manageToken"] as const;
+
 // ---- Rows ----
 
 interface RequestRow {
@@ -231,6 +247,8 @@ interface RequestRow {
   deleted_at: number | null;
   recipient: string;
   owner_token_hash: Uint8Array;
+  /** Set for a share only (FORMAT.md section 1b). */
+  manage_token_hash: Uint8Array | null;
   sealed_note: Uint8Array | null;
   max_bytes: number;
   max_files: number;
@@ -250,6 +268,8 @@ interface FileRow {
   state: "uploading" | "complete" | "aborted" | "deleted";
   /** When its sender last asked for part URLs, or started it. */
   active_at: number | null;
+  downloads_per_file: number;
+  /** With no limit, it counts down from 0. */
   downloads_left: number;
   /** When the file is deleted; set when it arrives. */
   kept_until: number | null;
@@ -277,7 +297,8 @@ async function findFile(db: Sql, id: string): Promise<FileRow> {
       `SELECT f.id, f.request_id, f.body_size, f.part_size, f.part_count, f.upload_id,
               f.upload_token_hash, f.state, f.active_at, f.downloads_left,
               f.expires_at AS kept_until,
-              r.expires_at AS link_expires_at, r.closed_at, r.owner_token_hash
+              r.expires_at AS link_expires_at, r.closed_at, r.owner_token_hash,
+              r.downloads_per_file
        FROM files f JOIN requests r ON r.id = f.request_id
        WHERE f.id = ? AND r.deleted_at IS NULL`,
       id,
@@ -353,6 +374,61 @@ async function createRequest(request: Request, deps: Deps): Promise<Response> {
     ["check"],
   );
   const { plan } = deps;
+  const expiresIn = choice(body["expiresIn"], plan.expiresIn);
+  return keepRequest(request, deps, body, {
+    manageTokenHash: null,
+    opensFor: expiresIn, // one choice sets both clocks (DECISIONS D32)
+    keepFor: expiresIn,
+    maxBytes: choice(body["maxBytes"], plan.maxBytes),
+    maxFiles: choice(body["maxFiles"], plan.maxFiles),
+    downloadsPerFile: choice(body["downloadsPerFile"], plan.downloadsPerFile),
+  });
+}
+
+/** A share: a request whose files only its maker adds, then finishes (D71; FORMAT.md section 1b). */
+async function createShare(request: Request, deps: Deps): Promise<Response> {
+  const body = await readBody(
+    request,
+    [
+      "recipient",
+      "ownerTokenHash",
+      "manageTokenHash",
+      "sealedNote",
+      "expiresIn",
+      "downloadsPerFile",
+    ],
+    ["check"],
+  );
+  const { share } = deps.plan;
+  if (!share.on) throw refuse(403, "sharing-off");
+  return keepRequest(request, deps, body, {
+    manageTokenHash: bytesField(body["manageTokenHash"], 32),
+    opensFor: share.uploadSeconds,
+    keepFor: choice(body["expiresIn"], share.expiresIn),
+    maxBytes: share.maxBytes,
+    maxFiles: share.maxFiles,
+    downloadsPerFile: choice(body["downloadsPerFile"], share.downloadsPerFile),
+  });
+}
+
+interface Terms {
+  readonly manageTokenHash: Uint8Array | null;
+  /** How long it takes files, in seconds. */
+  readonly opensFor: number;
+  /** How long its files are kept, in seconds. */
+  readonly keepFor: number;
+  readonly maxBytes: number;
+  readonly maxFiles: number;
+  readonly downloadsPerFile: number;
+}
+
+/** Checks the rest of a new request or share, and stores it. */
+async function keepRequest(
+  request: Request,
+  deps: Deps,
+  body: Record<string, unknown>,
+  terms: Terms,
+): Promise<Response> {
   if (
     typeof body["recipient"] !== "string" ||
     !RECIPIENT.test(body["recipient"])
@@ -367,38 +443,37 @@ async function createRequest(request: Request, deps: Deps): Promise<Response> {
     sealedNote[0] !== NOTE_VERSION
   )
     throw badRequest();
-  const expiresIn = choice(body["expiresIn"], plan.expiresIn);
-  const maxBytes = choice(body["maxBytes"], plan.maxBytes);
-  const maxFiles = choice(body["maxFiles"], plan.maxFiles);
-  const downloadsPerFile = choice(
-    body["downloadsPerFile"],
-    plan.downloadsPerFile,
-  );
 
   await checkHuman(deps, body["check"]);
-  if (deps.visitor !== undefined && !(await countRequest(deps, deps.visitor)))
+  const counted = terms.manageTokenHash === null ? "requests" : "shares";
+  if (
+    deps.visitor !== undefined &&
+    !(await countToday(deps, deps.visitor, counted))
+  )
     throw refuse(429, "too-many-today");
   if (!(await guard(deps, host(request), { requestsPerDay: 1 })))
     throw refuse(503, "busy");
   const now = deps.now();
   const id = newId();
-  const expiresAt = now + expiresIn * 1000;
+  const expiresAt = now + terms.opensFor * 1000;
   const event = newId();
   await deps.db.batch([
     sql(
       `INSERT INTO requests (id, created_at, expires_at, keep_for, recipient, owner_token_hash,
-                             sealed_note, max_bytes, max_files, downloads_per_file, last_event)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             manage_token_hash, sealed_note, max_bytes, max_files,
+                             downloads_per_file, last_event)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       now,
       expiresAt,
-      expiresIn * 1000, // one choice sets both clocks (DECISIONS D32)
+      terms.keepFor * 1000,
       recipient,
       ownerTokenHash,
+      terms.manageTokenHash,
       sealedNote,
-      maxBytes,
-      maxFiles,
-      downloadsPerFile,
+      terms.maxBytes,
+      terms.maxFiles,
+      terms.downloadsPerFile,
       event,
     ),
     sql(
@@ -434,6 +509,7 @@ async function listFiles(
   return json(200, {
     expiresAt: found.expires_at,
     closed: found.closed_at !== null,
+    share: found.manage_token_hash !== null,
     files: files.map((file) => ({
       fileId: String(file["id"]),
       deliveryId: String(file["delivery_id"]),
@@ -441,10 +517,18 @@ async function listFiles(
       expiresAt: Number(file["expires_at"]),
       bodySize: Number(file["body_size"]),
       card: toBase64url(file["card"] as Uint8Array),
-      downloadsLeft: Number(file["downloads_left"]),
+      downloads: found.downloads_per_file - Number(file["downloads_left"]),
+      downloadsLeft: left(
+        found.downloads_per_file,
+        Number(file["downloads_left"]),
+      ),
     })),
   } satisfies FileList);
 }
+
+/** The downloads a file has left, for a reply: null when there is no limit. */
+const left = (perFile: number, downloadsLeft: number) =>
+  perFile === NO_LIMIT ? null : downloadsLeft;
 
 async function downloadFile(
   request: Request,
@@ -469,7 +553,8 @@ async function downloadFile(
     sql(
       `UPDATE files SET downloads_left = downloads_left - 1, last_event = ?,
                         drained_at = CASE WHEN downloads_left = 1 THEN ? ELSE drained_at END
-       WHERE id = ? AND state = 'complete' AND downloads_left > 0 AND expires_at > ?
+       WHERE id = ? AND state = 'complete' AND expires_at > ?
+         AND (downloads_left > 0 OR ${file.downloads_per_file === NO_LIMIT ? "TRUE" : "FALSE"})
          AND request_id IN (SELECT id FROM requests WHERE deleted_at IS NULL)
        RETURNING downloads_left`,
       event,
@@ -491,7 +576,7 @@ async function downloadFile(
   return json(200, {
     url,
     bodySize: file.body_size,
-    downloadsLeft: Number(row["downloads_left"]),
+    downloadsLeft: left(file.downloads_per_file, Number(row["downloads_left"])),
   } satisfies DownloadIssued);
 }
 
@@ -502,6 +587,7 @@ async function closeRequest(
 ): Promise<Response> {
   const body = await readBody(request, ["ownerToken"]);
   const found = await findRequest(deps.db, id);
+  if (found.manage_token_hash !== null) throw badRequest(); // a share is finished instead
   await checkToken(body["ownerToken"], found.owner_token_hash);
   const now = deps.now();
   notExpired(found.expires_at, now);
@@ -515,6 +601,45 @@ async function closeRequest(
   return done();
 }
 
+/** Ends a share's uploads and starts its time: from now its link works, and its files are kept, for as
+ * long as chosen. Asked again, as after an answer lost on its way back, it says the same. */
+async function finishShare(
+  request: Request,
+  deps: Deps,
+  id: string,
+): Promise<Response> {
+  const body = await readBody(request, ["manageToken"]);
+  const found = await findRequest(deps.db, id);
+  await checkManager(found, body); // refuses a request that asks for files, which has no such token
+  const now = deps.now();
+  notExpired(found.expires_at, now);
+  const event = newId();
+  await deps.db.batch([
+    sql(
+      `UPDATE requests SET closed_at = ?, expires_at = ? + keep_for, last_event = ?
+       WHERE id = ? AND closed_at IS NULL AND deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM files WHERE request_id = requests.id AND state = 'complete')`,
+      now,
+      now,
+      event,
+      id,
+    ),
+    sql(
+      `UPDATE files SET expires_at = (SELECT expires_at FROM requests WHERE id = files.request_id)
+       WHERE request_id = ? AND state = 'complete'
+         AND EXISTS (SELECT 1 FROM requests WHERE id = ? AND last_event = ?)`,
+      id,
+      id,
+      event,
+    ),
+  ]);
+  const finished = await findRequest(deps.db, id);
+  if (finished.closed_at === null) throw refuse(409, "nothing-shared");
+  return json(200, {
+    expiresAt: finished.expires_at,
+  } satisfies ShareFinished);
+}
+
 /** Deletes a request and its files, at any time. Up to removeAtOnce files leave the bucket now, the
  * rest with the sweep (DECISIONS D46). */
 async function deleteRequest(
@@ -522,13 +647,13 @@ async function deleteRequest(
   deps: Deps,
   id: string,
 ): Promise<Response> {
-  const body = await readBody(request, ["ownerToken"]);
+  const body = await readBody(request, [], EITHER_TOKEN);
   const [found] = (await rows(
     deps.db,
     sql(`SELECT * FROM requests WHERE id = ?`, id),
   )) as unknown as RequestRow[];
   if (!found) throw refuse(404, "not-found");
-  await checkToken(body["ownerToken"], found.owner_token_hash);
+  await checkManager(found, body);
   if (found.deleted_at === null) {
     const now = deps.now();
     const event = newId();
@@ -573,7 +698,7 @@ async function removeFiles(
   deps: Deps,
   id: string,
 ): Promise<Response> {
-  const body = await readBody(request, ["ownerToken", "fileIds"]);
+  const body = await readBody(request, ["fileIds"], EITHER_TOKEN);
   const ids = body["fileIds"];
   if (
     !Array.isArray(ids) ||
@@ -585,7 +710,7 @@ async function removeFiles(
     throw badRequest();
   const fileIds = ids as string[];
   const found = await findRequest(deps.db, id);
-  await checkToken(body["ownerToken"], found.owner_token_hash);
+  await checkManager(found, body);
   const now = deps.now();
   const event = newId();
   // One parameter for the list: D1 binds at most 100 per statement.
@@ -637,6 +762,7 @@ async function getRequest(
     sealedNote: toBase64url(found.sealed_note ?? new Uint8Array(0)),
     expiresAt: found.expires_at,
     open: found.closed_at === null,
+    share: found.manage_token_hash !== null,
     limits: {
       maxBytes: found.max_bytes,
       maxFiles: found.max_files,
@@ -655,18 +781,29 @@ async function createFile(
   deps: Deps,
   id: string,
 ): Promise<Response> {
-  const body = await readBody(request, ["size", "deliveryId"], ["check"]);
+  const body = await readBody(
+    request,
+    ["size", "deliveryId"],
+    ["check", "manageToken"],
+  );
   const { plan } = deps;
   const size = integer(body["size"], 0, Math.max(...plan.maxBytes));
   const deliveryId = body["deliveryId"];
   if (typeof deliveryId !== "string" || !isId(deliveryId)) throw badRequest();
   const now = deps.now();
   const found = await findRequest(deps.db, id);
+  const share = found.manage_token_hash !== null;
+  // Anyone with a request link may send files; only a share's maker may add to it.
+  if (share) {
+    if (body["manageToken"] === undefined) throw refuse(403, "forbidden");
+    await checkManager(found, { manageToken: body["manageToken"] });
+  } else if (body["manageToken"] !== undefined) throw badRequest();
   notExpired(found.expires_at, now);
   if (found.closed_at !== null) throw refuse(409, "closed");
   await checkRoom(deps, found, size);
-  // One check covers the files sent together: the first of a delivery to this request needs it.
-  if (await newDelivery(deps.db, id, deliveryId))
+  // One check covers the files sent together: the first of a delivery to this request needs it. A
+  // share's maker passed one to make it.
+  if (!share && (await newDelivery(deps.db, id, deliveryId)))
     await checkHuman(deps, body["check"]);
   else humanField(deps, body["check"]);
 
@@ -858,8 +995,11 @@ async function completeFile(
   const event = newId();
   const [updated] = await deps.db.batch([
     sql(
+      // A share's file is kept only until the share must be finished, which then sets its time.
       `UPDATE files SET state = 'complete', card = ?, last_event = ?, arrived_at = ?,
-                        expires_at = ? + (SELECT keep_for FROM requests WHERE id = files.request_id)
+                        expires_at = (SELECT CASE WHEN manage_token_hash IS NULL THEN ? + keep_for
+                                                  ELSE expires_at END
+                                      FROM requests WHERE id = files.request_id)
        WHERE id = ? AND state = 'uploading'
          AND request_id IN (SELECT id FROM requests
                             WHERE deleted_at IS NULL AND closed_at IS NULL AND expires_at > ?)
@@ -1005,10 +1145,12 @@ type Handler = (request: Request, deps: Deps, id: string) => Promise<Response>;
 const ID = "([A-Za-z0-9_-]{22})";
 const routes: readonly (readonly [string, RegExp, Handler])[] = [
   ["POST", /^\/api\/requests$/, createRequest],
+  ["POST", /^\/api\/shares$/, createShare],
   ["GET", new RegExp(`^/api/requests/${ID}$`), getRequest],
   ["POST", new RegExp(`^/api/requests/${ID}/files$`), createFile],
   ["POST", new RegExp(`^/api/requests/${ID}/list$`), listFiles],
   ["POST", new RegExp(`^/api/requests/${ID}/close$`), closeRequest],
+  ["POST", new RegExp(`^/api/requests/${ID}/finish$`), finishShare],
   ["POST", new RegExp(`^/api/requests/${ID}/delete$`), deleteRequest],
   ["POST", new RegExp(`^/api/requests/${ID}/remove$`), removeFiles],
   ["POST", new RegExp(`^/api/requests/${ID}/report$`), reportRequest],
@@ -1021,6 +1163,7 @@ const routes: readonly (readonly [string, RegExp, Handler])[] = [
 /** Calls counted under their own per-visitor limit as well as "api". */
 const KINDS = new Map<Handler, RateKind>([
   [createRequest, "ask"],
+  [createShare, "ask"],
   [createFile, "file"],
   [reportRequest, "report"],
 ]);

@@ -159,6 +159,7 @@ test("the built pages are served with their types and safe headers", async () =>
 test("the app's own pages are answered from their own files, or else app.html, and nothing else is", async () => {
   const id = "AbCdEfGhIjKlMnOpQrSt_-";
   for (const path of [
+    "/ask",
     "/how",
     "/faq",
     "/report",
@@ -166,6 +167,8 @@ test("the app's own pages are answered from their own files, or else app.html, a
     "/privacy",
     `/r/${id}`,
     `/o/${id}`,
+    `/s/${id}`,
+    `/m/${id}`,
   ]) {
     const page = await raw("GET", path);
     assert.equal(page.status, 200, path);
@@ -182,7 +185,7 @@ test("the app's own pages are answered from their own files, or else app.html, a
     // A link's page is not to be listed by search engines; the others may be.
     assert.equal(
       page.headers["x-robots-tag"],
-      /^\/[ro]\//.test(path) ? "noindex" : undefined,
+      /^\/[rosm]\//.test(path) ? "noindex" : undefined,
       path,
     );
   }

@@ -16,6 +16,7 @@
 | Network observer | see TLS metadata | read anything; tamper undetected |
 | Holder of the request link | send files; see the request's name and message | list, download or delete files; make the requester's browser lose its key, with an inbox link of their own making |
 | Holder of the private link | everything the requester can do | — this is the requester by definition |
+| Holder of a share link (D71) | open the files, with the password if there is one; read the share's name and message; pass the link on | add, replace or delete files; make the link last longer |
 | Another script on the origin | read keys in browser storage | exist at all (L5) |
 | Quantum adversary, later, with recorded traffic or stolen ciphertext | break X25519 | recover file keys, because of the ML-KEM-768 half |
 | Abuser | create requests for phishing, malware or illegal content | use the service at scale without hitting limits; serve content to the public |
@@ -36,6 +37,7 @@
 | C10 | With a password, the private link alone cannot list, download or delete, and the password never reaches the server (FORMAT.md §1a) | Open the inbox with the link and a wrong password, and with none; the server refuses each. Record every request while opening with the right one: none contains the password. Paired positive: the right password lists and downloads, and the recording holds the owner token. Built: `packages/client/test/client.test.ts`, `tests/browser/app.spec.ts` |
 | C11 | The bot check's script never runs on the app's origin, and its token is needed and checked by the server (D43, D54) | In real browsers: the check frame reads the app's storage and page, and is refused (SecurityError); the app ignores tokens posted by any other window or origin; a failing check tells the person and sends nothing. On the server: a missing, failing, overlong or wrong-hostname token is refused for asking, the first file of a delivery and reporting, and an instance without the check refuses a token; siteverify is sent only the secret and the token. Paired positives: the frame is at the check origin and the inbox is in the app's storage; the right token passes each call, through Cloudflare's own siteverify with its test keys. Built: `packages/server/test/human.test.ts`, `tests/browser/human.spec.ts`, `tests/deployed/check.spec.ts` |
 | C12 | On an instance deployed by `scripts/deploy.ts`, the pages, the check page and the bucket take post-quantum key exchange in TLS (X25519MLKEM768), and How it works says so only on such an instance (D61) | Offer each host that group alone and expect it chosen. Paired control: a group the host does not take is refused. How it works shows the line in the build that asks for it and not in the plain build, which the Docker image uses. Built: `tests/deployed/tls.spec.ts`, `tests/browser/human.spec.ts` |
+| C13 | A share link opens files and changes nothing; the sharer's manage token changes them and opens nothing (FORMAT.md §1b, D71) | Call the API with every value the link's secret gives, in either token's place: adding, finishing, removing and deleting are each refused. Paired positive: the manage token does each. The manage token cannot list or download; paired positive: the link's token can. Record every call while sharing and opening: no secret, password or identity. Built: `packages/server/test/shares.test.ts`, `packages/client/test/client.test.ts` |
 
 ## Limits — said plainly in the product, never hidden
 
@@ -49,6 +51,10 @@
 - **Anyone with the request link can send files**, and the requester cannot verify which link holder sent
   them. The server alone cannot add files (C9), but it could hide files or regroup them into other
   sendings: which files arrived together is metadata it holds.
+- **Anyone with a share link can open its files** and pass the link on, until it ends (D71). A password,
+  given separately, is the only check on who opens it. For a share, the card's stamp proves only that
+  someone with the share link made it, so what keeps other files out is the server's check of the manage
+  token: a server working together with a link holder could add a file (FORMAT.md §1b).
 - **Someone with the request link who also controls the server's database** could substitute the key for
   other senders (FORMAT.md, last table).
 - **The private link in browser history** — mitigated by stripping it on load.
@@ -69,8 +75,14 @@
   stop: a person, or a paid solving service, passing it for a bot; the per-visitor limits and the
   service-wide safeguards bound what one source can do. Staging runs on Cloudflare's test keys, which
   pass any token: it is private, behind Cloudflare Access (D55; ARCHITECTURE.md, "Hosted infrastructure").
-- **No public file hosting**: downloads need the requester's capability, so the service cannot serve
-  malware to the public through a link.
+- **A request serves nothing to the public**: downloads need the requester's capability, so a request link
+  cannot hand malware to whoever opens it.
+- **A share link can be posted in public, so sharing has less room than asking** (D71): 1 GB and 20 files,
+  gone in at most 3 days, 5 shares a day from one visitor, the bot check when a share is made, and the
+  service's limits on new bytes and downloads a day, which cover both. Every share page says that we do
+  not know who shared the files and has a report button; a takedown works as for a request; and
+  `"share": false` in `PLAN` turns sharing off without a new build. What remains: a share with no limit on
+  downloads can spread widely until it ends or is taken down, and we cannot see what is in it.
 - **The request page is the phishing risk**: a stranger can write "Your bank needs your documents" as a
   request's name. Mitigations: show the name in a clearly marked "message from the requester" box, never
   in our own headings; a fixed line on every send page saying almondtransfer.app does not know who is

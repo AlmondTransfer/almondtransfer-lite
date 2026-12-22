@@ -4,6 +4,7 @@ export {
   ARGON2ID,
   assertHybridRecipient,
   derive,
+  newManageToken,
   newSecret,
   passwordRoot,
   ownerTokenHash,

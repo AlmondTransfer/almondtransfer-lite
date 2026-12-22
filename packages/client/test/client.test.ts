@@ -19,6 +19,11 @@
 // - createRequest without its length check: "shorter than 12 characters" (no rejection).
 // - the bot check's token left out of the create call, of the first file's, and of the report: "bot
 //   check" (each refused human-check-failed); and put in the create call's address: "bot check".
+// Seen failing on 2026-12-21, all in "a share's files come back":
+// - the manage token taken from the secret instead of made at random (the link's secret deleted it).
+// - the share link holding the root, unmarked (with a password, the link alone would list the files).
+// - createShare sending the secret along.
+// - the password left out of a share's keys.
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -42,15 +47,20 @@ import {
   apiAt,
   ClientError,
   createRequest,
+  createShare,
   deleteRequest,
+  deleteShare,
   downloadFile,
+  finishShare,
   listFiles,
   newDeliveryId,
   openRequest,
   privateLink,
   readPrivateFragment,
+  removeShared,
   reportRequest,
   sendFile,
+  shareLink,
   type Api,
   type FileLike,
 } from "../src/index.ts";
@@ -515,6 +525,123 @@ test("a password shorter than 12 characters is refused before anything is sent",
   assert.deepEqual(calls, []);
   await createRequest(counted, { ...choices, password: "twelve chars" });
   assert.equal(calls.length, 1); // positive control: the recording records
+});
+
+test("a share's files come back with its link alone, which can delete nothing, and nothing sent holds its secrets (C13)", async () => {
+  const password = "Marker-password-7Kq2";
+  const seen: string[] = [];
+  const recorded: Api = {
+    base: api.base,
+    fetch: async (input, init) => {
+      seen.push(urlOf(input), JSON.stringify(init?.headers ?? {}));
+      if (typeof init?.body === "string") seen.push(init.body);
+      return api.fetch(input, init);
+    },
+  };
+  const terms = {
+    name: "Lease papers",
+    message: "The signed copies are inside.",
+    expiresIn: 24 * 60 * 60,
+    downloadsPerFile: 0,
+  };
+  for (const chosen of [{}, { password }]) {
+    const share = await createShare(recorded, { ...terms, ...chosen });
+    const id = share.to.requestId;
+    const contents = [randomBytes(1000), randomBytes(0)];
+    const options = { ...sending(), manageToken: share.manageToken };
+    for (const [index, bytes] of contents.entries())
+      await sendFile(
+        recorded,
+        share.to,
+        fileOf(bytes, `file-${String(index)}.bin`),
+        options,
+      );
+    // Without the manage token, a file is refused.
+    await assert.rejects(
+      sendFile(recorded, share.to, fileOf(randomBytes(1)), sending()),
+      refused("forbidden"),
+    );
+    const ends = await finishShare(recorded, id, share.manageToken);
+    assert.ok(Math.abs(ends - Date.now() - terms.expiresIn * 1000) < 60_000);
+
+    // The receiver, from the link: what it holds, and the password if there is one.
+    const link = shareLink(
+      "https://a.example",
+      id,
+      share.secret,
+      share.password,
+    );
+    const read = readPrivateFragment(link.slice(link.indexOf("#") + 1));
+    assert.ok(link.startsWith(`https://a.example/s/${id}#`));
+    assert.equal(read.password, "password" in chosen);
+    const root = read.password
+      ? await passwordRoot(read.secret, password)
+      : read.secret;
+    if (read.password)
+      await assert.rejects(
+        listFiles(recorded, id, read.secret),
+        refused("forbidden"),
+      );
+    const received = await listFiles(recorded, id, root);
+    assert.deepEqual(
+      [received.share, received.closed, received.expiresAt, received.failed],
+      [true, true, ends, 0],
+    );
+    assert.equal(received.files.length, 2);
+    for (const [index, file] of received.files.entries())
+      assert.deepEqual(
+        await readAll(await downloadFile(recorded, file, root)),
+        contents[index],
+      );
+    const opened = await openRequest(recorded, id, requesterKeys(root).linkKey);
+    assert.deepEqual(
+      [opened.share, opened.open, opened.note],
+      [true, false, { name: terms.name, message: terms.message }],
+    );
+    const onlyTokens = () => {
+      const sent = seen.join("\n");
+      for (const token of [requesterKeys(root).ownerToken, share.manageToken])
+        assert.ok(sent.includes(toBase64url(token)), "positive control");
+      for (const value of [
+        password,
+        toBase64url(share.secret),
+        toBase64url(share.root),
+        requesterKeys(root).identity,
+      ])
+        assert.ok(!sent.includes(value), value);
+    };
+    onlyTokens();
+    // Nothing the link holds or gives works as the manage token.
+    const keys = requesterKeys(root);
+    const { noteKey, uploadKey } = senderKeys(keys.linkKey);
+    for (const value of [
+      read.secret,
+      root,
+      keys.ownerToken,
+      keys.linkKey,
+      noteKey,
+      uploadKey,
+    ])
+      await assert.rejects(
+        deleteShare(recorded, id, value),
+        refused("forbidden"),
+      );
+    await assert.rejects(
+      deleteRequest(recorded, id, root),
+      refused("forbidden"),
+    );
+    seen.length = 0; // the values just tried were sent on purpose
+
+    // The sharer's browser deletes one file, then everything.
+    const [first] = received.files;
+    assert.ok(first);
+    await removeShared(recorded, id, share.manageToken, [first.fileId]);
+    assert.equal((await listFiles(recorded, id, root)).files.length, 1);
+    await deleteShare(recorded, id, share.manageToken);
+    await assert.rejects(listFiles(recorded, id, root), refused("not-found"));
+
+    onlyTokens();
+  }
 });
 
 test("the private link marks a password, and is read back", () => {

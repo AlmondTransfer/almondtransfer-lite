@@ -4,6 +4,9 @@
 const MiB = 1024 * 1024;
 const GiB = 1024 * MiB;
 
+/** The "Downloads per file" choice that sets no limit; shares offer it (D71). */
+export const NO_LIMIT = 0;
+
 export interface Plan {
   /** "Link works for" choices, in seconds; each file is kept as long after it arrives (PRODUCT.md). */
   readonly expiresIn: readonly number[];
@@ -15,6 +18,20 @@ export interface Plan {
   readonly spareStarts: number;
   /** "Downloads per file" choices. */
   readonly downloadsPerFile: readonly number[];
+  /** Shares (D71): files their own sender shares with one link. */
+  readonly share: {
+    /** False refuses new shares; those already made go on until they end. */
+    readonly on: boolean;
+    /** "Link works for" choices, in seconds, counted from when the last file has arrived. */
+    readonly expiresIn: readonly number[];
+    /** "Downloads per file" choices. */
+    readonly downloadsPerFile: readonly number[];
+    /** The files' own bytes, all files together. */
+    readonly maxBytes: number;
+    readonly maxFiles: number;
+    /** How long its files may take to arrive, in seconds. A share not finished by then is deleted. */
+    readonly uploadSeconds: number;
+  };
   /** Upload part size in bytes; every part but the last has it. At least 5 MiB (S3 and R2). */
   readonly partSize: number;
   /** The most part URLs one call returns. */
@@ -47,6 +64,8 @@ export interface Plan {
   };
   /** New requests a day from one visitor (D48; PRODUCT.md, "Limits"). */
   readonly requestsPerVisitorPerDay: number;
+  /** New shares a day from one visitor (D71). */
+  readonly sharesPerVisitorPerDay: number;
   /** Abuse reports emailed to the operator a day; the rest wait in the database (D50). */
   readonly reportEmailsPerDay: number;
   /** Service-wide thresholds (D19, D47): at 80% the operator is alerted; past 100% new requests and
@@ -66,6 +85,14 @@ export const defaultPlan: Plan = {
   maxFiles: [1, 10, 25, 40, 50],
   spareStarts: 100,
   downloadsPerFile: [1, 2, 3, 5],
+  share: {
+    on: true,
+    expiresIn: [10 * 60, 60 * 60, 24 * 60 * 60, 3 * 24 * 60 * 60],
+    downloadsPerFile: [1, 5, 10, NO_LIMIT],
+    maxBytes: 1 * GiB,
+    maxFiles: 20,
+    uploadSeconds: 24 * 60 * 60,
+  },
   partSize: 16 * MiB,
   partUrlsPerCall: 20,
   partUrlSeconds: 15 * 60,
@@ -78,6 +105,7 @@ export const defaultPlan: Plan = {
   keepReportsDays: 180,
   rates: { api: 600, ask: 10, file: 120, report: 5 },
   requestsPerVisitorPerDay: 20,
+  sharesPerVisitorPerDay: 5,
   reportEmailsPerDay: 50,
   safeguards: {
     storedBytes: 200 * GiB,
@@ -98,8 +126,9 @@ const TUNABLE = {
 } as const;
 
 /** The default plan with an instance's own per-visitor limits and safeguards: `overrides` is JSON of
- * the same shape holding only those, as whole numbers above zero (the PLAN setting, D48). Anything
- * else is refused, so a mistake stops the server instead of loosening a limit unseen. */
+ * the same shape holding only those, as whole numbers above zero (the PLAN setting, D48), and
+ * `"share": false` to turn sharing off (D71). Anything else is refused, so a mistake stops the server
+ * instead of loosening a limit unseen. */
 export function planWith(overrides: string | undefined): Plan {
   if (overrides === undefined || overrides === "") return defaultPlan;
   const given: unknown = JSON.parse(overrides);
@@ -116,8 +145,17 @@ export function planWith(overrides: string | undefined): Plan {
     safeguards: { ...defaultPlan.safeguards },
   };
   for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
-    if (key === "requestsPerVisitorPerDay") {
-      plan.requestsPerVisitorPerDay = count(value, key);
+    if (
+      key === "requestsPerVisitorPerDay" ||
+      key === "sharesPerVisitorPerDay"
+    ) {
+      plan[key] = count(value, key);
+      continue;
+    }
+    if (key === "share") {
+      if (typeof value !== "boolean")
+        throw new Error("PLAN: share must be true or false");
+      plan.share = { ...plan.share, on: value };
       continue;
     }
     if (key !== "rates" && key !== "safeguards")

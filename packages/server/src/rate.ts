@@ -84,10 +84,24 @@ export function memoryLimiter(
   };
 }
 
-/** Counts a new request from the visitor today; false once they have made as many as the plan allows. */
-export async function countRequest(
+/** What a visitor may make only so many of in a day, each counted in its own column. */
+const COUNTS = {
+  requests: `INSERT INTO visitors (day, key, requests) VALUES (?, ?, 1)
+       ON CONFLICT (day, key) DO UPDATE SET requests = requests + 1
+         WHERE requests < ?
+       RETURNING requests`,
+  shares: `INSERT INTO visitors (day, key, requests, shares) VALUES (?, ?, 0, 1)
+       ON CONFLICT (day, key) DO UPDATE SET shares = shares + 1
+         WHERE shares < ?
+       RETURNING shares`,
+} as const;
+
+/** Counts a new request, or a new share, from the visitor today; false once they have made as many as
+ * the plan allows. */
+export async function countToday(
   deps: Pick<Deps, "db" | "plan" | "now">,
   visitor: string,
+  what: keyof typeof COUNTS,
 ): Promise<boolean> {
   const day = utcDay(deps.now());
   const [, found] = await deps.db.batch([
@@ -117,13 +131,12 @@ export async function countRequest(
   const [counted] = await rows(
     deps.db,
     sql(
-      `INSERT INTO visitors (day, key, requests) VALUES (?, ?, 1)
-       ON CONFLICT (day, key) DO UPDATE SET requests = requests + 1
-         WHERE requests < ?
-       RETURNING requests`,
+      COUNTS[what],
       day,
       key,
-      deps.plan.requestsPerVisitorPerDay,
+      what === "shares"
+        ? deps.plan.sharesPerVisitorPerDay
+        : deps.plan.requestsPerVisitorPerDay,
     ),
   );
   return counted !== undefined;

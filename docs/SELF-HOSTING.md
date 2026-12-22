@@ -90,7 +90,7 @@ docker compose run --rm -e APP_ORIGIN=https://example.com almondtransfer node se
 |---|---|
 | `DOMAIN` | The app's address, without `https://`. Its files are at `files.` and the domain. |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A bucket elsewhere, as above. |
-| `PLAN` | This instance's own limits, as JSON: per-visitor rates (`rates`), requests per visitor a day (`requestsPerVisitorPerDay`) and the service-wide safeguards (`safeguards`), as in [plan.ts](../packages/server/src/plan.ts). For example `PLAN: '{"requestsPerVisitorPerDay":50}'`. |
+| `PLAN` | This instance's own limits, as JSON: per-visitor rates (`rates`), requests and shares per visitor a day (`requestsPerVisitorPerDay`, `sharesPerVisitorPerDay`), `"share": false` to turn sharing off, and the service-wide safeguards (`safeguards`), as in [plan.ts](../packages/server/src/plan.ts). For example `PLAN: '{"requestsPerVisitorPerDay":50}'`. |
 
 ## Good to know
 

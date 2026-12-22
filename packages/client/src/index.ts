@@ -6,6 +6,7 @@ import {
   decryptBody,
   encryptBody,
   fromBase64url,
+  newManageToken,
   newSecret,
   openCard,
   openNote,
@@ -29,6 +30,7 @@ import type {
   PartUrls,
   RequestCreated,
   RequestForSender,
+  ShareFinished,
 } from "@almondtransfer-lite/server/replies";
 
 /** Where the API is, and how to reach it. In the app, `base` is "" (the page's own origin). */
@@ -108,12 +110,10 @@ export interface CreatedRequest {
   expiresAt: number;
 }
 
-/** `check`: the bot check's token, on an instance that has the check (D54). */
-export async function createRequest(
-  api: Api,
-  choices: RequestChoices,
-  check?: string,
-): Promise<CreatedRequest> {
+/** The keys of a new request or share, and what the server is given of them. */
+async function newKeys(
+  choices: Pick<RequestChoices, "name" | "message" | "password">,
+) {
   const { password } = choices;
   if (password !== undefined && passwordLength(password) < PASSWORD_MIN)
     throw new ClientError("password-too-short");
@@ -125,7 +125,6 @@ export async function createRequest(
   const { identity, ownerToken, linkKey } = requesterKeys(root);
   const recipient = await recipientOf(identity);
   const { noteKey, uploadKey } = senderKeys(linkKey);
-  uploadKey.fill(0);
   const sealedNote = sealNote(
     { name: choices.name, message: choices.message },
     noteKey,
@@ -134,10 +133,31 @@ export async function createRequest(
   noteKey.fill(0);
   const hash = ownerTokenHash(ownerToken);
   ownerToken.fill(0);
+  return {
+    secret,
+    root,
+    password: password !== undefined,
+    linkKey,
+    uploadKey,
+    body: {
+      recipient,
+      ownerTokenHash: b64(hash),
+      sealedNote: b64(sealedNote),
+    },
+  };
+}
+
+/** `check`: the bot check's token, on an instance that has the check (D54). */
+export async function createRequest(
+  api: Api,
+  choices: RequestChoices,
+  check?: string,
+): Promise<CreatedRequest> {
+  const { secret, root, password, linkKey, uploadKey, body } =
+    await newKeys(choices);
+  uploadKey.fill(0);
   const reply = (await call(api, "POST", "/api/requests", {
-    recipient,
-    ownerTokenHash: b64(hash),
-    sealedNote: b64(sealedNote),
+    ...body,
     expiresIn: choices.expiresIn,
     maxBytes: choices.maxBytes,
     maxFiles: choices.maxFiles,
@@ -148,10 +168,94 @@ export async function createRequest(
     requestId: reply.requestId,
     secret,
     root,
-    password: password !== undefined,
+    password,
     linkKey,
     expiresAt: reply.expiresAt,
   };
+}
+
+// ---- Sharing (D71; FORMAT.md section 1b) ----
+
+export type ShareChoices = Pick<
+  RequestChoices,
+  "name" | "message" | "expiresIn" | "downloadsPerFile" | "password"
+>;
+
+export interface CreatedShare {
+  /** What sendFile needs to add files to it. */
+  to: SendTo;
+  /** The share link's secret. */
+  secret: Uint8Array;
+  /** The root of its keys: the secret's copy, or with a password both together. */
+  root: Uint8Array;
+  password: boolean;
+  /** Adds and deletes its files. The link does not hold it, and only this browser has it. */
+  manageToken: Uint8Array;
+}
+
+/** Starts a share: add files with sendFile and its manage token, then call finishShare. */
+export async function createShare(
+  api: Api,
+  choices: ShareChoices,
+  check?: string,
+): Promise<CreatedShare> {
+  const { secret, root, password, linkKey, uploadKey, body } =
+    await newKeys(choices);
+  linkKey.fill(0);
+  const manageToken = newManageToken();
+  const reply = (await call(api, "POST", "/api/shares", {
+    ...body,
+    manageTokenHash: b64(ownerTokenHash(manageToken)),
+    expiresIn: choices.expiresIn,
+    downloadsPerFile: choices.downloadsPerFile,
+    ...(check !== undefined && { check }),
+  })) as RequestCreated;
+  return {
+    to: {
+      requestId: reply.requestId,
+      recipient: body.recipient,
+      uploadKey,
+    },
+    secret,
+    root,
+    password,
+    manageToken,
+  };
+}
+
+/** Ends a share's uploads and starts its time. Returns when its link stops. */
+export async function finishShare(
+  api: Api,
+  requestId: string,
+  manageToken: Uint8Array,
+): Promise<number> {
+  const reply = (await call(api, "POST", `/api/requests/${requestId}/finish`, {
+    manageToken: b64(manageToken),
+  })) as ShareFinished;
+  return reply.expiresAt;
+}
+
+/** Deletes some of a share's files now. */
+export async function removeShared(
+  api: Api,
+  requestId: string,
+  manageToken: Uint8Array,
+  fileIds: readonly string[],
+) {
+  await call(api, "POST", `/api/requests/${requestId}/remove`, {
+    manageToken: b64(manageToken),
+    fileIds,
+  });
+}
+
+export async function deleteShare(
+  api: Api,
+  requestId: string,
+  manageToken: Uint8Array,
+) {
+  await call(api, "POST", `/api/requests/${requestId}/delete`, {
+    manageToken: b64(manageToken),
+  });
 }
 
 /** FORMAT.md section 2. `origin` is like https://almondtransfer.app. */
@@ -169,7 +273,16 @@ export const privateLink = (
   password: boolean,
 ) => `${origin}/o/${requestId}#${password ? PASSWORD_MARK : ""}${b64(secret)}`;
 
-/** A private link's fragment, without its "#". Throws unless it holds exactly a 32-byte secret. */
+/** A share's link holds its secret as a private link does: whoever has it can open the files, and only
+ * that (FORMAT.md section 1b). */
+export const shareLink = (
+  origin: string,
+  requestId: string,
+  secret: Uint8Array,
+  password: boolean,
+) => `${origin}/s/${requestId}#${password ? PASSWORD_MARK : ""}${b64(secret)}`;
+
+/** A private link's or a share link's fragment, without its "#". Throws unless it holds exactly a 32-byte secret. */
 export function readPrivateFragment(fragment: string): {
   secret: Uint8Array;
   password: boolean;
@@ -190,7 +303,10 @@ export interface ReceivedFile {
   /** When the file is deleted. */
   expiresAt: number;
   bodySize: number;
-  downloadsLeft: number;
+  /** Downloads issued so far. */
+  downloads: number;
+  /** null: no limit. */
+  downloadsLeft: number | null;
   /** The opened card: name, folder, type, size, and the body's header hash. */
   card: Card;
 }
@@ -199,9 +315,11 @@ export interface Received {
   files: ReceivedFile[];
   /** Files whose card failed its check: not listed (FORMAT.md section 4, step 2). */
   failed: number;
-  /** When the link stops taking files. */
+  /** When the link stops taking files; a share's, when it stops. */
   expiresAt: number;
   closed: boolean;
+  /** True for a share. */
+  share: boolean;
 }
 
 /** The private link's token, for one call. */
@@ -247,6 +365,7 @@ export async function listFiles(
           arrivedAt: file.arrivedAt,
           expiresAt: file.expiresAt,
           bodySize: file.bodySize,
+          downloads: file.downloads,
           downloadsLeft: file.downloadsLeft,
           card,
         });
@@ -254,7 +373,13 @@ export async function listFiles(
         failed++;
       }
     }
-    return { files, failed, expiresAt: reply.expiresAt, closed: reply.closed };
+    return {
+      files,
+      failed,
+      expiresAt: reply.expiresAt,
+      closed: reply.closed,
+      share: reply.share,
+    };
   } finally {
     uploadKey.fill(0);
   }
@@ -348,17 +473,23 @@ export async function reportRequest(
 
 // ---- The sender ----
 
-export interface OpenedRequest {
+/** Where files go: a request, or a share being made. */
+export interface SendTo {
   requestId: string;
   recipient: string;
+  /** For the cards of the files sent. */
+  uploadKey: Uint8Array;
+}
+
+export interface OpenedRequest extends SendTo {
   note: Note;
   expiresAt: number;
   open: boolean;
+  /** True for a share: it takes files from its maker only. */
+  share: boolean;
   filesLeft: number;
   bytesLeft: number;
   limits: RequestForSender["limits"];
-  /** For the cards of the files sent. */
-  uploadKey: Uint8Array;
 }
 
 /**
@@ -393,6 +524,7 @@ export async function openRequest(
     note,
     expiresAt: reply.expiresAt,
     open: reply.open,
+    share: reply.share,
     filesLeft: reply.filesLeft,
     bytesLeft: reply.bytesLeft,
     limits: reply.limits,
@@ -417,6 +549,8 @@ export interface SendOptions {
   deliveryId: string;
   /** The bot check's token, for the first file of a delivery on an instance with the check (D54). */
   check?: string;
+  /** A share's, whose files only its maker may add. */
+  manageToken?: Uint8Array;
   /** The folders the file was in, joined with "/"; "" for a file chosen on its own. */
   path: string;
   /** Called when sending starts and as each part arrives, with byte counts of the encrypted file. */
@@ -435,7 +569,7 @@ const ATTEMPTS = 3;
 const RETRY_DELAYS = [1000, 3000];
 
 /** The card's fields for a file, refused here rather than after the upload if they break its rules. */
-async function cardInfo(request: OpenedRequest, file: FileLike, path: string) {
+async function cardInfo(request: SendTo, file: FileLike, path: string) {
   const info = { name: file.name, path, type: file.type, size: file.size };
   try {
     await sealCard(
@@ -457,7 +591,7 @@ async function cardInfo(request: OpenedRequest, file: FileLike, path: string) {
  */
 export async function sendFile(
   api: Api,
-  request: OpenedRequest,
+  request: SendTo,
   file: FileLike,
   options: SendOptions,
 ): Promise<void> {
@@ -475,6 +609,9 @@ export async function sendFile(
       size: file.size,
       deliveryId: options.deliveryId,
       ...(options.check !== undefined && { check: options.check }),
+      ...(options.manageToken !== undefined && {
+        manageToken: b64(options.manageToken),
+      }),
     },
   )) as FileStarted;
   const { fileId, uploadToken, partSize, partCount } = started;

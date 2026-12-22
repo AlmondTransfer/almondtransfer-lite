@@ -35,10 +35,15 @@ R2 charges no egress, which matters for a free service serving 5 GB downloads.
   open a file, sealed or not.
 - **Browser memory of requests**: the requester's browser keeps each inbox's secret in `localStorage` (D37),
   so "Your files" opens without the link on that device. Private and incognito windows forget it on close;
-  say so. L5 is what keeps this safe.
+  say so. L5 is what keeps this safe. The sharer's browser keeps a share's secret and manage token the
+  same way; only that browser can delete a share early.
 - **Owner token**: derived from `secret` (FORMAT.md). The server stores `SHA-256(ownerToken)` at creation
   and requires `ownerToken` to list, download, stop or delete. One token, because the same person holds
   every one of these rights; a separate download token would add code and no protection.
+- **Share link** (D71; FORMAT.md §1b): `https://almondtransfer.app/s/<requestId>#<secret>`. A share is a
+  request whose files come from the browser that made it, so its link holds the secret and opens them.
+  Its **manage token** is 32 separate random bytes, stored as a SHA-256: it adds files, finishes, removes
+  and deletes. The link does not hold it, so whoever has the link can open the files and change nothing.
 - Tokens travel in request **bodies or headers**, never in URLs.
 
 ## Data model
@@ -52,8 +57,9 @@ requests(id PK, created_at,
          closed_at, deleted_at,
          recipient TEXT,           -- the age1pq1… public key (FORMAT.md §1)
          owner_token_hash BLOB,
+         manage_token_hash BLOB,   -- a share's (D71); NULL for a request
          sealed_note BLOB,         -- name and message, encrypted; the key is only in the request link (D6)
-         max_bytes INT, max_files INT, downloads_per_file INT,   -- chosen by the requester (D16)
+         max_bytes INT, max_files INT, downloads_per_file INT,   -- chosen by the requester (D16); 0 downloads: no limit
          files_started INT,        -- every file ever started on it, given up or not; kept by a trigger (D68)
          last_event)
 files(id PK, request_id FK, created_at,
@@ -65,7 +71,8 @@ files(id PK, request_id FK, created_at,
       state TEXT,               -- uploading | complete | aborted | deleted
       active_at,                -- when it was started, or its sender last asked for part URLs (D68)
       card BLOB,                -- name, folder, type and size, sealed to the requester (FORMAT.md §4)
-      downloads_left INT, last_event,
+      downloads_left INT,       -- with no limit (D71), counts down from 0
+      last_event,
       drained_at,               -- when its last download URL was issued (D46)
       gone_at)                  -- when the bucket stopped holding anything of it (D46)
 usage(id PK, at, type TEXT, request_id, bytes INT)          -- D19; raw events kept 30 days
@@ -100,19 +107,29 @@ The requester
 POST /api/requests                {recipient, ownerTokenHash, sealedNote, expiresIn, maxBytes, maxFiles,
                                    downloadsPerFile} -> {requestId, expiresAt}
 POST /api/requests/:id/list       {ownerToken} -> {expiresAt, closed, files[{fileId, deliveryId, arrivedAt,
-                                   expiresAt, bodySize, card, downloadsLeft}]}   (only files still kept)
+                                   expiresAt, bodySize, card, downloads, downloadsLeft}], share}
+                                   (only files still kept; downloadsLeft null: no limit)
 POST /api/files/:fileId/download  {ownerToken} -> {url, bodySize, downloadsLeft}
 POST /api/requests/:id/close      {ownerToken} -> {ok}
 POST /api/requests/:id/remove     {ownerToken, fileIds[]} -> {ok}   (some files; any time; repeatable)
 POST /api/requests/:id/delete     {ownerToken} -> {ok}        (any time, even after expiry; repeatable)
 
 A sender
-GET  /api/requests/:id            -> {format, recipient, sealedNote, expiresAt, open, limits, filesLeft, bytesLeft}
+GET  /api/requests/:id            -> {format, recipient, sealedNote, expiresAt, open, share, limits, filesLeft,
+                                   bytesLeft}
 POST /api/requests/:id/files      {size, deliveryId} -> {fileId, uploadToken, partSize, partCount, bodySize,
                                    partUrlsPerCall, partUrlSeconds}
 POST /api/files/:fileId/parts     {uploadToken, first, count} -> {urls[]}   (at most 20 at a time)
 POST /api/files/:fileId/complete  {uploadToken, etags[], card} -> {ok}
 POST /api/files/:fileId/abort     {uploadToken} -> {ok}       (frees the file's place)
+
+A sharer (D71): the calls above, with manageToken where they differ, and two of its own
+POST /api/shares                  {recipient, ownerTokenHash, manageTokenHash, sealedNote, expiresIn,
+                                   downloadsPerFile} -> {requestId, expiresAt}
+POST /api/requests/:id/files      {size, deliveryId, manageToken}
+POST /api/requests/:id/finish     {manageToken} -> {expiresAt}    (starts its time; repeatable)
+POST /api/requests/:id/remove     {manageToken, fileIds[]}
+POST /api/requests/:id/delete     {manageToken}
 
 Anyone
 POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok}   (D41)
@@ -124,7 +141,11 @@ POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok
 - A refusal is an HTTP status and a short code, `{error: "too-many-files"}`, which the app turns into a
   sentence: `bad-request`, `forbidden`, `not-found`, `expired` (410), `closed`, `too-many-files`,
   `too-large`, `not-uploading`, `upload-incomplete`, `size-mismatch`, `no-downloads-left`,
-  `request-too-large`, `too-many-reports`, `storage-unavailable`, `server-error`.
+  `request-too-large`, `too-many-reports`, `sharing-off`, `nothing-shared`, `storage-unavailable`,
+  `server-error`.
+- **A share takes changes from its manage token only** (D71): the token its link gives lists and downloads,
+  and is refused for the rest, never read in the other's place. A request takes no manage token. A share
+  is finished, not closed: finishing needs a file that has arrived.
 - **A report** names a request that exists or existed (deleted ones too); made-up ids are refused. Each
   request takes at most 50 reports. Each text field has a byte limit; the email, if given, must look like
   one. What happened must be at least 15 characters, after trimming (D50). No key is ever part of a
@@ -145,7 +166,7 @@ POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok
   `human-check-unavailable` (503) when siteverify cannot answer or refuses the instance's secret. Later
   files of the same delivery need no token: a token works once, and the request's own limits bound them.
   An instance without the check refuses a `check` field, so pages and a server set up differently fail
-  at once.
+  at once. A share is checked when it is made; its files need the manage token, so they need no token.
 
 ## Upload path
 
@@ -266,6 +287,8 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 - **Two clocks from one choice** (D32): the link stops taking files at the request's `expires_at`, and
   each file is kept for the same time after it arrives. So a request lives at most twice the choice, and
   each file at most the choice.
+- **A share has one clock** (D71). Its files have a day to arrive; finishing it then starts the time chosen,
+  for the link and every file together. One that is never finished goes when that day ends.
 - **The API refuses at once.** After the link stops, a request accepts no file; after a file's own
   expiry it is not listed and no download URL is issued for it. A download URL lives at most 5 minutes
   and never past its file's expiry.
@@ -440,7 +463,7 @@ Cost control and the operator's numbers come from three small pieces.
   from inside a file** (C8). Raw events are kept 30 days, then only the daily totals. `usageTotals` in
   `packages/server/src/usage.ts` reads them.
 - **Safeguards: service-wide thresholds** on bytes stored, new bytes per day, downloads issued per day
-  and requests created per day, checked before each costly action (`packages/server/src/safeguards.ts`,
+  and requests created per day (shares count as requests), checked before each costly action (`packages/server/src/safeguards.ts`,
   D47). They read two small things kept by database triggers, so a check never sums the tables: the
   bytes stored now, and today's totals. New bytes a day are those that arrived today and those of the
   uploads under way; one given up no longer counts (D68):

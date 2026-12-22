@@ -251,7 +251,10 @@ function sendings(files: readonly ReceivedFile[]): Sending[] {
       arrivedAt: Math.max(...group.map((file) => file.arrivedAt)),
       expiresAt: Math.min(...group.map((file) => file.expiresAt)),
       bytes: group.reduce((sum, file) => sum + file.card.size, 0),
-      downloadsLeft: Math.min(...group.map((file) => file.downloadsLeft)),
+      // A request's files always have a limit; only a share's may have none.
+      downloadsLeft: Math.min(
+        ...group.map((file) => file.downloadsLeft ?? Infinity),
+      ),
     }))
     .sort((a, b) => b.arrivedAt - a.arrivedAt);
 }

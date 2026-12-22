@@ -52,6 +52,7 @@ describe("C3: the request link cannot list, download, close, remove or delete", 
       "open",
       "recipient",
       "sealedNote",
+      "share",
     ]);
     const hash = toBase64url(ownerTokenHash(requester.ownerToken));
     assert.ok(JSON.stringify(revealed.body).includes(requester.recipient)); // positive control

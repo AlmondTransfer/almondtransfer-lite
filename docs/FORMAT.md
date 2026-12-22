@@ -1,7 +1,8 @@
 # Format v1: links, keys, files
 
 **Status: approved by the operator on 2026-12-17 (D21); the card's folder path approved on 2026-12-18
-(D32); the optional password (§1a) approved on 2026-12-18 (D53).** Any change needs the operator's approval
+(D32); the optional password (§1a) approved on 2026-12-18 (D53); shared files (§1b) approved on
+2026-12-21 (D71).** Any change needs the operator's approval
 again (CLAUDE.md §3).
 
 ## In plain words
@@ -15,6 +16,9 @@ again (CLAUDE.md §3).
 - **Each file is a standard age file.** The `age` tool can open it too.
 - **A password is optional.** With one, the private link alone opens nothing: the keys come from the link
   and the password together. The password never leaves the browser.
+- **Sharing works the other way round, with the same parts.** The browser that shares makes the secret and
+  sends the files itself; the share link holds the secret, so it opens them. A second secret, which never
+  goes in the link, is what adds and deletes files.
 - **Each file's name and folder travel in a small sealed card** that only the requester can open. The card carries
   a stamp that only someone with the request link can make, so the server cannot slip in files of its own.
 
@@ -92,6 +96,43 @@ Without a password, `root` is `S`, so every request made before stays as it was.
   password each time the inbox is opened.
 - **A lost password** cannot be recovered by anyone: the files then cannot be opened.
 
+## 1b. Shared files (D71)
+
+A share is a request whose files come from the browser that made it. `S`, and every value in §1's table, are
+made as for a request, with or without a password (§1a). One more value is made:
+
+| value | computed as | used for |
+|---|---|---|
+| `manageToken` | 32 bytes from `crypto.getRandomValues`, independent of `S` | proves the right to add files, finish, remove files and delete the share. The server stores `SHA-256(manageToken)` |
+
+**The share link** is `https://almondtransfer.app/s/<requestId>#<b64u(S)>`, or with a password `#p.<b64u(S)>`,
+read and removed from the address bar as in §2. It holds `S`, so whoever has it, and the password if there is
+one, can list and open the files.
+
+**What each token proves:**
+
+| | a request | a share |
+|---|---|---|
+| list, download | `ownerToken` | `ownerToken` |
+| add files | no token: the request link is enough, by design | `manageToken` |
+| finish or stop, remove files, delete | `ownerToken` | `manageToken` |
+
+- Whether a request is a share is fixed when it is made. The server refuses `ownerToken` where a share needs
+  `manageToken`, and never accepts one in place of the other.
+- `manageToken` travels and is checked as `ownerToken` is (§5).
+- `manageToken` cannot be worked out from the share link, and opens nothing by itself.
+- The sharer's browser keeps `S`, `root` and `manageToken` (ARCHITECTURE.md, "Browser memory of requests").
+  Another device with the link can open the files, not delete them. If that browser forgets, nobody can
+  delete the share early; it still ends on time.
+
+**What it does not do:**
+
+- Anyone with the link can open the files and pass the link on. A password, given separately, is the only
+  check on who opens it.
+- For a request, the card's stamp (§4) shows a file came from someone with the request link. For a share,
+  everyone with the share link can make that stamp, so what keeps other files out is the server's check of
+  `manageToken`. A server working together with someone who has the link could add a file.
+
 ## 2. Links
 
 - `requestId`: 16 bytes from the server's CSPRNG, `b64u` (22 characters).
@@ -100,6 +141,8 @@ Without a password, `root` is `S`, so every request made before stays as it was.
   `https://almondtransfer.app/o/<requestId>#p.<b64u(S)>`. `p.` tells the page to ask for the password; `.`
   is not in the base64url alphabet, so the two forms cannot be confused. Like the rest of the fragment, it
   never reaches the server.
+- **Share link** (§1b): `https://almondtransfer.app/s/<requestId>#<b64u(S)>`, or with a password
+  `https://almondtransfer.app/s/<requestId>#p.<b64u(S)>`.
 - Each page reads its fragment, then removes it from the address bar and history (`history.replaceState`).
 - A fragment that does not decode to exactly 32 bytes is refused.
 - The link does not carry the format version. The server returns `format: 1` with the request, and a client

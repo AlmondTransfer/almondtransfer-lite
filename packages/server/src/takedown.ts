@@ -10,7 +10,7 @@ import { sql, type Row, type Statement } from "./sql.ts";
 
 const ID = /^[A-Za-z0-9_-]{22}$/;
 
-/** The request's id, from a request link, an inbox link or the id itself. What follows # is never read. */
+/** The request's id, from a request link, an inbox link, a share link or the id itself. What follows # is never read. */
 export function requestIdFrom(input: string): string {
   const text = input.trim();
   if (ID.test(text)) return text;
@@ -20,7 +20,7 @@ export function requestIdFrom(input: string): string {
   } catch {
     throw new Error("takedown: give a request link or its id");
   }
-  const id = /^\/[ro]\/([A-Za-z0-9_-]{22})$/.exec(path)?.[1];
+  const id = /^\/[ros]\/([A-Za-z0-9_-]{22})$/.exec(path)?.[1];
   if (id === undefined)
     throw new Error("takedown: give a request link or its id");
   return id;
