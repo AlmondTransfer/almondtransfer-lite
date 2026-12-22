@@ -102,12 +102,45 @@ export async function openTestPage(page: Page, at: string): Promise<void> {
   expect(await page.evaluate(() => location.origin)).toBe(at);
 }
 
+/** The limits a visitor has each minute are real here (D48), and three browsers' tests together make more
+ * new links than one visitor may. A test told to wait does, as a person would. */
+const MINUTE = 61_000;
+async function patiently<T>(attempt: () => Promise<T>): Promise<T> {
+  try {
+    return await attempt();
+  } catch (error) {
+    if (!/\btoo-many-tries\b/.test(String(error))) throw error;
+    base.setTimeout(base.info().timeout + MINUTE);
+    await new Promise((resolve) => setTimeout(resolve, MINUTE));
+    return attempt();
+  }
+}
+
+/** Presses the button that makes a link, waiting as `patiently` does: the link shown, and the tries made. */
+export async function linkFrom(page: Page, button: string) {
+  let tries = 1;
+  const shown = page.locator("#share-link");
+  const told = page.getByText("Too many tries from your connection.");
+  await page.locator(button).click();
+  await expect(shown.or(told)).toBeVisible({ timeout: 30_000 });
+  if (await told.isVisible()) {
+    base.setTimeout(base.info().timeout + MINUTE);
+    await page.waitForTimeout(MINUTE);
+    tries++;
+    await page.locator(button).click();
+    await expect(shown).toBeVisible({ timeout: 30_000 });
+  }
+  return { link: (await shown.textContent()) ?? "", tries };
+}
+
 export const inPage = (page: Page) => ({
   runTransfer: (size: number, options: TransferOptions) =>
-    page.evaluate(
-      ([size, options]) =>
-        (window as unknown as TransferPage).runTransfer(size, options),
-      [size, options] as const,
+    patiently(() =>
+      page.evaluate(
+        ([size, options]) =>
+          (window as unknown as TransferPage).runTransfer(size, options),
+        [size, options] as const,
+      ),
     ),
   probePut: (url: string, size: number) =>
     page.evaluate(

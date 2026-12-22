@@ -6,7 +6,14 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { requesterBrowser } from "../browser/app.ts";
-import { checkOrigin, checkToken, letIn, origin, test } from "./page.ts";
+import {
+  checkOrigin,
+  checkToken,
+  letIn,
+  linkFrom,
+  origin,
+  test,
+} from "./page.ts";
 
 test("a file shared on the site opens in another browser with the link alone, and is gone once deleted", async ({
   page,
@@ -25,10 +32,7 @@ test("a file shared on the site opens in another browser with the link alone, an
     buffer: Buffer.from(text),
   });
   await page.locator("label[for=expiresIn-600]").click(); // ends in 10 minutes
-  await page.locator("button.send").click();
-  const shown = page.locator("#share-link");
-  await expect(shown).toBeVisible({ timeout: 30_000 });
-  const link = (await shown.textContent()) ?? "";
+  const { link } = await linkFrom(page, "button.send");
   expect(link.startsWith(`${origin}/s/`)).toBe(true);
 
   const other = await requesterBrowser(playwright[browserName], {

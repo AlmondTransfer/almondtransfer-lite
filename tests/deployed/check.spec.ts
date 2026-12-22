@@ -15,6 +15,7 @@ import {
   checkOrigin,
   checkToken,
   inPage,
+  linkFrom,
   openTestPage,
   origin,
   outcome,
@@ -141,8 +142,7 @@ test("the app's page starts the check in its frame, and asks with its token", as
     return;
   }
   await page.locator("label[for=expiresIn-600]").click(); // ends in 10 minutes
-  await page.locator("button.ask").click();
-  await expect(page.locator("#share-link")).toBeVisible({ timeout: 30_000 });
-  expect(created).toEqual([checkToken]);
+  const { tries } = await linkFrom(page, "button.ask");
+  expect(created).toEqual(Array(tries).fill(checkToken)); // one token with each try
   expect(said).toEqual([]);
 });
