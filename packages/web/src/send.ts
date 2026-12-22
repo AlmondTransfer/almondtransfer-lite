@@ -181,7 +181,7 @@ function choose(api: Api, request: OpenedRequest, kept: Item[] = []): void {
   const head = h("div", { class: "list-head" });
   const said = status();
   const send = button(
-    "Send",
+    "Encrypt and send",
     "main",
     () => {
       void (async () => {
@@ -324,7 +324,9 @@ function choose(api: Api, request: OpenedRequest, kept: Item[] = []): void {
     const label = send.firstChild;
     if (label)
       label.textContent =
-        count === 0 ? "Send" : `Send ${plural(count, "file")}`;
+        count === 0
+          ? "Encrypt and send"
+          : `Encrypt and send ${plural(count, "file")}`;
   }
 
   page({
@@ -538,7 +540,7 @@ function startSending(
           "div",
           { class: "card-actions more" },
           button(
-            "Send the rest",
+            "Encrypt and send the rest",
             "main",
             () => {
               void (async () => {

@@ -1769,6 +1769,18 @@ legend {
 .send {
   margin-top: 24px;
 }
+/* "Encrypt and send 50 files" stays on one line on a phone, and takes two where the columns are narrow. */
+.send {
+  white-space: normal;
+}
+@media (max-width: 440px) {
+  .send {
+    gap: 12px;
+    padding: 0 8px;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+  }
+}
 .list-head.first {
   margin-top: 0;
 }

@@ -63,8 +63,9 @@ the right; on a phone the green part sits above the action.
 
 - Shows who is asking (the name and message, in a clearly marked box) and the limits in one line.
 - **Drop files or folders here**, or **Choose files** / **Choose a folder**. Folders keep their structure.
-- The chosen files and folders are listed, each removable, then one button: **Send 26 files**. Everything
-  sent with one press is one sending. A file chosen again is listed once, and the page says so.
+- The chosen files and folders are listed, each removable, then one button: **Encrypt and send
+  26 files**. Everything sent with one press is one sending. A file chosen again is listed once, and the
+  page says so.
 - While sending: one bar for everything, and a row per file or folder, each saying its state in words:
   Waiting, Sending with how much has arrived, Sent. Colour alone is not a state. Each piece of a file is
   encrypted on the device just before it is sent, so encrypting is not shown as a step of its own; the

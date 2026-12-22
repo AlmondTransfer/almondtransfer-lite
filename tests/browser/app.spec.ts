@@ -152,7 +152,7 @@ async function send(
       .setInputFiles(choose.files);
   const button = page.locator("button.send");
   await expect(button).toHaveText(
-    `Send ${String(count)} file${count === 1 ? "" : "s"}`,
+    `Encrypt and send ${String(count)} file${count === 1 ? "" : "s"}`,
   );
   await button.click();
   await expect(page.locator(".sent-title")).toHaveText("Sent.", {
@@ -935,10 +935,14 @@ test("the page asks before it is left while leaving would lose something, and on
     await choosing
       .locator("input[type=file]:not([webkitdirectory])")
       .setInputFiles(disk.path("one-m.pdf"));
-    await expect(choosing.locator("button.send")).toHaveText("Send 1 file");
+    await expect(choosing.locator("button.send")).toHaveText(
+      "Encrypt and send 1 file",
+    );
     expect(await asksToLeave(choosing)).toBe(true);
     await choosing.getByRole("button", { name: "Remove one-m.pdf" }).click();
-    await expect(choosing.locator("button.send")).toHaveText("Send");
+    await expect(choosing.locator("button.send")).toHaveText(
+      "Encrypt and send",
+    );
     expect(await asksToLeave(choosing)).toBe(false);
 
     // The send page while sending, and not once it says Sent.
@@ -990,19 +994,19 @@ test("a file or folder chosen again is listed once, and the page says so", async
     const folder = sending.locator("input[webkitdirectory]");
     const button = sending.locator("button.send");
     await files.setInputFiles([disk.path("one-m.pdf")]);
-    await expect(button).toHaveText("Send 1 file");
+    await expect(button).toHaveText("Encrypt and send 1 file");
     await files.setInputFiles([disk.path("one-m.pdf"), disk.path("two-m.txt")]);
-    await expect(button).toHaveText("Send 2 files");
+    await expect(button).toHaveText("Encrypt and send 2 files");
     await expect(
       sending.getByText("That file is already in the list."),
     ).toBeVisible();
     await folder.setInputFiles(disk.path("Folder-m"));
-    await expect(button).toHaveText("Send 5 files");
+    await expect(button).toHaveText("Encrypt and send 5 files");
     await folder.setInputFiles(disk.path("Folder-m"));
     await expect(
       sending.getByText("3 files are already in the list."),
     ).toBeVisible();
-    await expect(button).toHaveText("Send 5 files");
+    await expect(button).toHaveText("Encrypt and send 5 files");
     await expect(sending.locator("li.item")).toHaveCount(3);
   } finally {
     await sender.close();
