@@ -520,9 +520,11 @@ Optional, per request and per instance (D75; `packages/server/src/notices.ts`, `
   address is confirmed. The sweep sends the email once no file has arrived for a minute and none is on its
   way, or after 30 minutes; it claims the row first, so two runs send one email. An email that fails is
   tried again every ten minutes, and the address is dropped after six failures in a row.
-- **Limits** (`plan.ts`): 20 first emails a day from one visitor and 5 to one address, counted under the
-  day's HMAC as in D48; 100 emails a day in all, of which first emails use at most half. What is over waits
-  for the next day. The operator is alerted at 80% and at the limit.
+- **Limits** (`plan.ts`; D79): 10 first emails a day from one visitor, and 2 to one mailbox that nobody has
+  confirmed, counted under the day's HMAC as in D48. Capitals, dots and what follows a "+" do not make
+  another mailbox. Confirming takes that email off the mailbox's count. 100 emails a day in all, of which
+  first emails use at most half. What is over waits for the next day. The operator is alerted at 80% and at
+  the limit.
 - **Sending**: on Workers, through a second email binding (`MAIL`), which may write to anyone but only from
   `notify_from` in `<name>.tfvars.json`; the alerts' binding still reaches the operator only. The domain of
   that address must be set up in Cloudflare's Email Sending. On Node, `MAIL_URL`, `MAIL_KEY` and `MAIL_FROM`

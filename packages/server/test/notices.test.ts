@@ -3,7 +3,8 @@
 // together, with no secret in any of them, within the day's limits; and the address goes with its link.
 //
 // Seen failing on 2026-12-22, each against its own break:
-// - "told once": telling before the address is confirmed; taking any token; a new address counted as
+// - "told once": a word about an inbox, or the site's name, in the first email; telling before the address is
+//   confirmed; taking any token; a new address counted as
 //   confirmed.
 // - "arrive together": no quiet time; uploads not waited for, or waited for without end; two runs at once
 //   both sending.
@@ -13,8 +14,9 @@
 // - "only a request's owner": no owner token needed; a share taking an address; any text, or any length,
 //   taken as one.
 // - "sends no email": emails offered without a way to send them, or for a share.
-// - "limited": no limit by visitor, or by address; capitals making another address; first emails using all
-//   of the day's; the day's count never purged.
+// - "limited": no limit by visitor, or by address; capitals, dots or a "+" making another address; first
+//   emails using all of the day's; the day's count never purged.
+// - "nobody answered": confirming gives nothing back; each press of the button, or stopping, gives one back.
 // - "past the day's limit": no limit; what waits for the next day lost.
 // - "could not be sent": the address kept when the first email failed; tried again every minute; never
 //   dropped; failures counted across successes.
@@ -142,8 +144,20 @@ test("an owner is told once the link in the first email was opened, and not befo
   });
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.to, ADA);
-  assert.equal(sent[0].subject, "Validate your email for lite.example");
   const token = tokenIn(sent[0]);
+  // Whoever gets it by mistake learns nothing from it: no inbox, no files, no site but in the link (D79).
+  assert.equal(sent[0].subject, "Confirm your email");
+  assert.equal(
+    sent[0].text,
+    `Confirm your email\n\nConfirm my email:\n${ORIGIN}/e/${id}#${token}\n\nAlmond Transfer Lite\n`,
+  );
+  assert.equal(
+    sent[0].html
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+    "Almond Transfer Lite Confirm your email Confirm my email",
+  );
 
   await sendFile(server, id, requester, randomBytes(100));
   server.advance(5 * MINUTE);
@@ -416,6 +430,8 @@ test("first emails are limited by visitor and by address, and to half of the day
   assert.equal(await from("203.0.113.1", ADA.toUpperCase()), 200);
   assert.equal(await from("203.0.113.1", ADA), "too-many-emails");
   assert.equal(await from("203.0.113.2", ADA), "too-many-emails");
+  for (const same of ["a.da@example.com", "Ada+x@example.com"])
+    assert.equal(await from("203.0.113.5", same), "too-many-emails", same);
   assert.equal(await from("203.0.113.1", "b@example.com"), "too-many-emails");
   assert.equal(await from("203.0.113.2", "b@example.com"), 200);
   assert.equal(await from("203.0.113.3", "c@example.com"), 200);
@@ -433,6 +449,35 @@ test("first emails are limited by visitor and by address, and to half of the day
     (await rows(server.db, sql(`SELECT * FROM emails_daily`))).length,
     1,
   );
+});
+
+test("the limit by address is on first emails nobody answered", async () => {
+  const mail = mailing({ confirmsPerAddressPerDay: 2 });
+  const { server, sent } = mail;
+  // Whoever confirms each time can ask for as many inboxes as they like.
+  for (let i = 0; i < 4; i++) await confirmed(mail);
+  const requester = await newRequester();
+  const id = await createRequest(server, requester);
+  const ask = async () => (await signUp(mail, id, requester)).status;
+  assert.equal(await ask(), 200);
+  const first = tokenIn(sent.at(-1));
+  assert.equal(await ask(), 200);
+  assert.equal(await ask(), 429);
+  // Only the newest link confirms, and pressing its button again gives nothing back.
+  assert.equal((await answer(mail, id, first, true)).status, 404);
+  assert.equal(await ask(), 429);
+  const last = tokenIn(sent.at(-1));
+  for (let i = 0; i < 3; i++)
+    assert.equal((await answer(mail, id, last, true)).status, 200);
+  const other = await createRequest(server, requester);
+  assert.equal((await signUp(mail, other, requester)).status, 200);
+  assert.equal((await signUp(mail, other, requester)).status, 429);
+  // Stopping them gives nothing back either.
+  assert.equal(
+    (await answer(mail, other, tokenIn(sent.at(-1)), false)).status,
+    200,
+  );
+  assert.equal((await signUp(mail, other, requester)).status, 429);
 });
 
 test("past the day's limit an owner is told the next day, and the operator hears of it once", async () => {

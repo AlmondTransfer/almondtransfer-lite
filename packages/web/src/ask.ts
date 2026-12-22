@@ -198,7 +198,7 @@ export function askForm(api: Api): HTMLFormElement {
   return form;
 }
 
-/** An email when files arrive (D75): the address, and a button that sends it a first email to validate it. */
+/** An email when files arrive (D75): the address, and a button that sends it a first email to confirm it. */
 function emailSignUp(
   api: Api,
   { requestId, root }: CreatedRequest,
@@ -222,7 +222,7 @@ function emailSignUp(
     },
   });
   const said = h("p", { class: "card-said", attrs: { role: "status" } });
-  const submit = button("Validate email", "lime", () => {
+  const submit = button("Confirm email", "lime", () => {
     form.requestSubmit();
   });
   submit.type = "submit";
@@ -241,8 +241,8 @@ function emailSignUp(
             .then(
               (confirmed) => {
                 said.textContent = confirmed
-                  ? `Emails to ${email} are on already.`
-                  : `Now check your email, and open the link we sent to ${email}.`;
+                  ? `You're all set. We'll email ${email} when files arrive.`
+                  : `We sent an email to ${email}. Press the button in it to confirm.`;
                 asked();
               },
               (error: unknown) => {
@@ -364,14 +364,21 @@ function readyPage(
   const email = emailLink(
     "Email the link",
     "quiet",
-    mailto("", titled("Please send me your files"), [
-      "Hello,",
-      "Please use this link to send me your files:",
-      shareLink,
-      choice.message,
-      "No account needed. Only I can open them.",
-      `The link works until ${endsAt(created.expiresAt)}.`,
-    ]),
+    mailto(
+      "",
+      choice.name
+        ? `Files I need from you: ${choice.name}`
+        : "Can you send me some files?",
+      [
+        "Hi,",
+        "Can you send me your files? Open this link and add them there:",
+        shareLink,
+        choice.message,
+        "You don't need an account, and the files are encrypted so that only I can open them.",
+        `The link stops working on ${endsAt(created.expiresAt)}.`,
+        "Thanks!",
+      ],
+    ),
   );
   // The inbox link, from the owner to themselves: the one way it can be in their mail, as we never have it
   // (L2, D77). With their address, once they have typed it below.

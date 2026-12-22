@@ -19,7 +19,7 @@ import {
   HumanCheckUnavailable,
   type HumanCheck,
 } from "./human.ts";
-import { isEmail, type Mail } from "./mail.ts";
+import { isEmail, mailbox, type Mail } from "./mail.ts";
 import {
   answerNotice,
   arrivedStatement,
@@ -539,7 +539,7 @@ async function askForEmail(
   for (const [who, most] of [
     [deps.visitor, plan.confirmsPerVisitorPerDay],
     // An "@" is in no visitor's address, so the two never share a count.
-    [email.toLowerCase(), plan.confirmsPerAddressPerDay],
+    [mailbox(email), plan.confirmsPerAddressPerDay],
   ] as const)
     if (who !== undefined && !(await countToday(deps, who, "confirms", most)))
       throw refuse(429, "too-many-emails");

@@ -12,7 +12,8 @@
 // where to look for it; enough to leave where the browser keeps nothing, and never enough. For the inbox
 // link saved as a file: the link to share, or the password, in it; the link sent to the server; the name not
 // made safe; no mark of UTF-8; the password counted as saved; enough to leave where the browser keeps
-// nothing, and never enough; and the email's words saying "file".
+// nothing, and never enough; and the email's words saying "file". For the words others get: a file's name; the
+// link said to be enough where there is a password. For the page after confirming: no way to the inbox.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { asksToLeave, recordAll } from "./app.ts";
@@ -62,7 +63,7 @@ async function written(page: Page, name = "Email the link") {
 
 const signUp = async (page: Page, email: string) => {
   await page.getByLabel("Your email address").fill(email);
-  await page.getByRole("button", { name: "Validate email" }).click();
+  await page.getByRole("button", { name: "Confirm email" }).click();
 };
 
 test("a request's links: the inbox to save comes first, then the link to share", async ({
@@ -99,11 +100,11 @@ test("Email the link writes the link to share into an email, never the inbox lin
   );
   const { link, to, subject, body } = await written(page);
   expect(to).toBe("");
-  expect(subject).toBe("Please send me your files: Q4 & Q5 #receipts?");
+  expect(subject).toBe("Files I need from you: Q4 & Q5 #receipts?");
   expect(body.split("\r\n")).toContain(share); // on a line of its own, so mail programs link all of it
   expect(body).toContain("First line.\r\nSecond = 100%");
   expect(body).not.toMatch(/[^\r]\n/);
-  expect(body).toMatch(/works until .+\d/);
+  expect(body).toMatch(/stops working on .+\d/);
   expect(body).not.toContain(new URL(inbox).hash.slice(1));
 
   // It opens away from this page, which stays, and still asks for the inbox link to be saved.
@@ -147,10 +148,10 @@ test("Email the link on shared files: the link is taken, and a password is named
   };
   const link = await share(false);
   const open = await written(page);
-  expect(open.subject).toBe("Files for you: Lease papers");
+  expect(open.subject).toBe(`I've shared "Lease papers" with you`);
   expect(open.body.split("\r\n")).toContain(link);
-  expect(open.body).toContain("I'm sharing a file with you:");
-  expect(open.body).toContain("Please don't pass it on.");
+  expect(open.body).toContain("I've shared a file with you.");
+  expect(open.body).toContain("anyone who has it can open what's inside");
   expect(open.body).not.toMatch(/passport|password/);
   expect(await asksToLeave(page)).toBe(true);
   await open.link.click();
@@ -160,8 +161,9 @@ test("Email the link on shared files: the link is taken, and a password is named
   const locked = await written(page);
   const password = await page.locator("#share-password").inputValue();
   expect(password.length).toBeGreaterThan(11);
-  expect(locked.body).toContain("You'll also need a password.");
+  expect(locked.body).toContain("You'll need a password to open the link.");
   expect(locked.body).not.toContain(password);
+  expect(locked.body).not.toContain("anyone who has it can open"); // not without the password
   await locked.link.click();
   expect(await asksToLeave(page)).toBe(true); // the password is still to be saved
 });
@@ -290,7 +292,7 @@ test("an owner asks for emails, turns them on from the first one, and stops them
   expect(await mailTo(to)).toEqual([]);
   await signUp(page, to);
   await expect(said).toHaveText(
-    `Now check your email, and open the link we sent to ${to}.`,
+    `We sent an email to ${to}. Press the button in it to confirm.`,
   );
   // The emails lead back to this browser, which remembers the inbox: it no longer asks.
   expect(await asksToLeave(page)).toBe(false);
@@ -313,18 +315,18 @@ test("an owner asks for emails, turns them on from the first one, and stops them
     if (request.url().includes("/api/")) calls.push(request.url());
   });
   await opened.goto(link);
-  await expect(opened.locator("h1")).toHaveText("Almost done");
+  await expect(opened.locator("h1")).toHaveText("Confirm your email");
   expect(opened.url()).toBe(address_); // the token is gone from the address bar
   expect(calls).toEqual([]);
-  await opened.getByRole("button", { name: "Yes, email me" }).click();
-  await expect(opened.locator("h1")).toHaveText("Emails are on");
+  await opened.getByRole("button", { name: "Confirm my email" }).click();
+  await expect(opened.locator("h1")).toHaveText("You're all set");
   expect(calls).toEqual([`${PLAIN}/api/requests/${id}/email/answer`]);
   await expect(
     opened.getByRole("link", { name: "Open your inbox" }),
   ).toHaveAttribute("href", `/o/${id}`);
 
   const stop = `${address_ ?? ""}#stop.${token}`;
-  for (const title of ["Emails are off", "These emails are off"]) {
+  for (const title of ["You won't get any more", "These emails are off"]) {
     await opened.goto("/how");
     await opened.goto(stop);
     await expect(opened.locator("h1")).toHaveText("Stop these emails?");
@@ -360,7 +362,7 @@ test("where the browser keeps nothing, no email or file stands in for copying th
   expect(await asksToLeave(page)).toBe(true);
   await signUp(page, address(browserName));
   await expect(page.locator(".notify [role=status]")).toContainText(
-    "open the link we sent",
+    "Press the button in it to confirm.",
   );
   expect(await asksToLeave(page)).toBe(true);
 });

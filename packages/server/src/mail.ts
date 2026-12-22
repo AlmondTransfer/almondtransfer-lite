@@ -21,6 +21,14 @@ const EMAIL =
 export const isEmail = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 254 && EMAIL.test(value);
 
+/** The mailbox an address most likely reaches, for counting only: large mail services ignore capitals,
+ * dots and what follows a "+", so one person has any number of addresses. */
+export function mailbox(email: string): string {
+  const at = email.lastIndexOf("@");
+  const name = email.slice(0, at).replace(/\+.*$/, "").replaceAll(".", "");
+  return (name + email.slice(at)).toLowerCase();
+}
+
 /** The app's address as given in the settings. */
 export function appOrigin(value: string): string {
   const url = new URL(value);

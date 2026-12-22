@@ -17,18 +17,18 @@ export const emailsOn = typeof EMAILS === "string" && EMAILS === "1";
 
 const WORDS = {
   on: {
-    title: "Almost done",
-    about: "Press the button, and we'll email you when files arrive.",
-    press: "Yes, email me",
-    done: "Emails are on",
-    said: "We'll email you when files arrive.",
+    title: "Confirm your email",
+    about: "We'll email you when someone sends files to your inbox.",
+    press: "Confirm my email",
+    done: "You're all set",
+    said: "We'll email you when someone sends files to your inbox.",
   },
   off: {
     title: "Stop these emails?",
-    about: "We'll also delete your address.",
+    about: "We'll delete your address too.",
     press: "Stop these emails",
-    done: "Emails are off",
-    said: "We deleted your address.",
+    done: "You won't get any more",
+    said: "We've stopped these emails and deleted your address.",
   },
 } as const;
 
@@ -38,7 +38,7 @@ export function emailsPage(api: Api, id: string, fragment: string): void {
   if (token === undefined) {
     notice(
       "Open the link again",
-      "This page opens from the link in our email. Open it there again.",
+      "Go back to our email and press the button there.",
     );
     return;
   }
@@ -52,7 +52,7 @@ export function emailsPage(api: Api, id: string, fragment: string): void {
       press.disabled = true;
       answerEmail(api, id, token, answer).then(
         () => {
-          notice(words.done, words.said, id);
+          done(words.done, words.said, id);
         },
         (error: unknown) => {
           const code = codeOf(error);
@@ -70,37 +70,48 @@ export function emailsPage(api: Api, id: string, fragment: string): void {
     },
     icons.arrow(),
   );
-  notice(words.title, words.about, undefined, press, said);
+  notice(words.title, words.about, press, said);
 }
 
-/** `inbox`: the request whose inbox to lead to, where this browser remembers it. */
-function notice(
-  title: string,
-  sentence: string,
-  inbox?: string,
-  ...more: HTMLElement[]
-): void {
+function notice(title: string, sentence: string, ...more: HTMLElement[]): void {
   page({
     title,
-    side: [
-      h("p", { class: "eyebrow" }, "Emails about your inbox"),
-      h("h1", { class: "title" }, title),
-    ],
+    side: [h("h1", { class: "title" }, title)],
     main: [
       h("p", { class: "sent-text" }, sentence),
-      ...(more.length > 0 ? [h("div", { class: "gap" }, ...more)] : []),
-      inbox !== undefined && inboxes.find(inbox)
-        ? h(
-            "p",
-            { class: "note" },
-            h("a", { attrs: { href: `/o/${inbox}` } }, "Open your inbox"),
-          )
-        : more.length === 0 &&
-          h(
+      more.length > 0
+        ? h("div", { class: "gap" }, ...more)
+        : h(
             "p",
             { class: "note" },
             h("a", { attrs: { href: "/" } }, "Back to the start"),
           ),
+    ],
+  });
+}
+
+/** The answer is in. Leads to the inbox where this browser remembers it. */
+function done(title: string, sentence: string, id: string): void {
+  page({
+    title,
+    side: [
+      h("div", { class: "done-mark", attrs: { "aria-hidden": "true" } }),
+      h("h1", { class: "title" }, title),
+    ],
+    main: [
+      h("p", { class: "sent-text" }, sentence),
+      inboxes.find(id) &&
+        h(
+          "div",
+          { class: "gap" },
+          h(
+            "a",
+            { class: "btn-main", attrs: { href: `/o/${id}` } },
+            "Open your inbox",
+            icons.arrow(),
+          ),
+        ),
+      h("p", { class: "note" }, "You can close this page."),
     ],
   });
 }

@@ -100,14 +100,11 @@ const COUNTS = {
        RETURNING confirms`,
 } as const;
 
-/** Counts a new request, share or first email from the visitor today; false once there have been `most`.
- * First emails are also counted by the address they go to (D75). */
-export async function countToday(
+/** The day, and the key a visitor or an address is counted under on it. */
+async function keyToday(
   deps: Pick<Deps, "db" | "now">,
-  visitor: string,
-  what: keyof typeof COUNTS,
-  most: number,
-): Promise<boolean> {
+  who: string,
+): Promise<{ day: string; key: string }> {
   const day = utcDay(deps.now());
   const [, found] = await deps.db.batch([
     sql(
@@ -130,9 +127,37 @@ export async function countToday(
   );
   const key = toBase64url(
     new Uint8Array(
-      await crypto.subtle.sign("HMAC", hmac, new Uint8Array(utf8(visitor))),
+      await crypto.subtle.sign("HMAC", hmac, new Uint8Array(utf8(who))),
     ),
   );
+  return { day, key };
+}
+
+/** Counts a new request, share or first email from the visitor today; false once there have been `most`.
+ * First emails are also counted by the mailbox they go to (D75, D79). */
+export async function countToday(
+  deps: Pick<Deps, "db" | "now">,
+  who: string,
+  what: keyof typeof COUNTS,
+  most: number,
+): Promise<boolean> {
+  const { day, key } = await keyToday(deps, who);
   const [counted] = await rows(deps.db, sql(COUNTS[what], day, key, most));
   return counted !== undefined;
+}
+
+/** Takes one first email off a mailbox's count, once its owner has confirmed it: the limit is on those
+ * that nobody answers. */
+export async function forgetConfirm(
+  deps: Pick<Deps, "db" | "now">,
+  who: string,
+): Promise<void> {
+  const { day, key } = await keyToday(deps, who);
+  await deps.db.batch([
+    sql(
+      `UPDATE visitors SET confirms = confirms - 1 WHERE day = ? AND key = ? AND confirms > 0`,
+      day,
+      key,
+    ),
+  ]);
 }

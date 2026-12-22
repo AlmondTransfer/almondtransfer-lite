@@ -106,7 +106,7 @@ export function problem(code: string): string {
     case "bad-email":
       return "That doesn't look like an email address. Check it and try again.";
     case "too-many-emails":
-      return "Too many of these emails were asked for today. Please try again tomorrow.";
+      return "We can't send another of these emails today. Look for ours in your spam folder, or try again tomorrow.";
     case "emails-busy":
       return "We can't send more of these emails today. Save your inbox link, and look there for your files.";
     case "email-failed":

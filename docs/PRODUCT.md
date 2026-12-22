@@ -72,9 +72,9 @@ the right; on a phone the green part sits above the action.
      email in the person's own mail program, **Save as file** (D78), a small text file with the link, and **Open your inbox**, in a new tab so the links stay on
      screen. With a password, the warning names both, and the password is shown hidden, with
      an eye to show it and **Copy password**. Under them, on an instance that sends email, **Get an email
-     when files arrive** (optional; D75): an address, and **Validate email**. It says that this
+     when files arrive** (optional; D75): an address, and **Confirm email**. It says that this
      only tells them when someone sends a file, and that they still have to save the inbox link, or email it
-     to themselves. Nothing else is sent until the address is validated. The first email asks for that; its link opens a page with one button, **Yes, email me**. Every later one has a link to
+     to themselves. Nothing else is sent until the address is confirmed. The first email has one button and says nothing of an inbox or files, in case it reaches the wrong person (D79). It opens a page with one button, **Confirm my email**, and then "You're all set". Every later one has a link to
      **Stop these emails**.
   2. **Link to share**, with **Copy link to share**, **Email the link**, **Share** where the device has a
      share sheet, and **QR code**, which shows the link as a QR code to scan with a phone (D42): "People

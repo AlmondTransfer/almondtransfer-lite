@@ -292,18 +292,30 @@ function readyPage(
     icons.copy(),
   );
   const qr = qrCode(link, "your link", linkTaken);
+  const one = files.length === 1;
+  const what = one ? "a file" : plural(files.length, "file");
   const email = emailLink(
     "Email the link",
     "quiet",
-    mailto("", terms.name ? `Files for you: ${terms.name}` : "Files for you", [
-      "Hello,",
-      `I'm sharing ${files.length === 1 ? "a file" : plural(files.length, "file")} with you:`,
-      link,
-      terms.message,
-      password !== undefined &&
-        "You'll also need a password. I'll give it to you separately.",
-      `The link works until ${endsAt(expiresAt)}. Please don't pass it on.`,
-    ]),
+    mailto(
+      "",
+      terms.name
+        ? `I've shared "${terms.name}" with you`
+        : `I've shared ${what} with you`,
+      [
+        "Hi,",
+        `I've shared ${what} with you. You can open ${one ? "it" : "them"} here:`,
+        link,
+        terms.message,
+        password !== undefined &&
+          "You'll need a password to open the link. I'll give it to you separately.",
+        `The link stops working on ${endsAt(expiresAt)}, so please download ${one ? "it" : "them"} before then. You don't need an account.`,
+        password === undefined
+          ? "Please keep the link to yourself, because anyone who has it can open what's inside."
+          : "Please keep the link to yourself.",
+        "Thanks!",
+      ],
+    ),
     linkTaken,
   );
   const passwordParts =

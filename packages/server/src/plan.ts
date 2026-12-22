@@ -128,8 +128,8 @@ export const defaultPlan: Plan = {
   sharesPerVisitorPerDay: 5,
   reportEmailsPerDay: 50,
   emailsPerDay: 100,
-  confirmsPerVisitorPerDay: 20,
-  confirmsPerAddressPerDay: 5,
+  confirmsPerVisitorPerDay: 10,
+  confirmsPerAddressPerDay: 2,
   safeguards: {
     storedBytes: 200 * GiB,
     newBytesPerDay: 100 * GiB,

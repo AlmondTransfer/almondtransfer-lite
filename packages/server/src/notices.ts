@@ -9,7 +9,8 @@ import {
   toBase64url,
 } from "@almondtransfer-lite/crypto/bytes";
 import type { Deps } from "./api.ts";
-import type { Message } from "./mail.ts";
+import { mailbox, type Message } from "./mail.ts";
+import { forgetConfirm } from "./rate.ts";
 import { alertOnce, utcDay } from "./safeguards.ts";
 import { rows, sql, type Row, type Statement } from "./sql.ts";
 
@@ -85,27 +86,24 @@ const answerLink = (
   answer: "on" | "stop",
 ) => `${origin}/e/${id}#${answer === "stop" ? "stop." : ""}${token}`;
 
-export function confirmEmail(
+/** The first email. Anyone can type anyone's address, so it says nothing of an inbox or of files (D79). */
+export const confirmEmail = (
   origin: string,
   id: string,
   to: string,
   token: string,
-): Message {
-  const where = new URL(origin).hostname;
-  return letter(
+): Message =>
+  letter(
     to,
-    `Validate your email for ${where}`,
+    "Confirm your email",
     {
-      title: "Get an email when files arrive?",
-      before: [
-        `Press the button to get an email when files arrive in your inbox on ${where}.`,
-      ],
-      button: "Validate my email",
+      title: "Confirm your email",
+      before: [],
+      button: "Confirm my email",
       link: answerLink(origin, id, token, "on"),
     },
-    ["If this wasn't you, you can ignore this email."],
+    [],
   );
-}
 
 export function arrivedEmail(
   origin: string,
@@ -196,24 +194,31 @@ export async function answerNotice(
   const found = await noticeOf(deps.db, id);
   if (!found || !equal(fromBase64url(String(found["token"])), token))
     return false;
-  await deps.db.batch([
-    on
-      ? // Files that came before the address was confirmed are told of too.
-        sql(
-          `UPDATE notices SET confirmed_at = ?,
-             pending_since = (SELECT min(arrived_at) FROM files
-                              WHERE request_id = notices.request_id AND state = 'complete')
-           WHERE request_id = ? AND token = ? AND confirmed_at IS NULL`,
-          deps.now(),
-          id,
-          String(found["token"]),
-        )
-      : sql(
-          `DELETE FROM notices WHERE request_id = ? AND token = ?`,
-          id,
-          String(found["token"]),
-        ),
-  ]);
+  if (!on) {
+    await deps.db.batch([
+      sql(
+        `DELETE FROM notices WHERE request_id = ? AND token = ?`,
+        id,
+        String(found["token"]),
+      ),
+    ]);
+    return true;
+  }
+  // Files that came before the address was confirmed are told of too.
+  const confirmed = await rows(
+    deps.db,
+    sql(
+      `UPDATE notices SET confirmed_at = ?,
+         pending_since = (SELECT min(arrived_at) FROM files
+                          WHERE request_id = notices.request_id AND state = 'complete')
+       WHERE request_id = ? AND token = ? AND confirmed_at IS NULL RETURNING request_id`,
+      deps.now(),
+      id,
+      String(found["token"]),
+    ),
+  );
+  if (confirmed.length > 0)
+    await forgetConfirm(deps, mailbox(String(found["email"])));
   return true;
 }
 
