@@ -1983,7 +1983,7 @@ legend {
 }
 .reasons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 8px;
 }
 .reason {
@@ -1991,17 +1991,19 @@ legend {
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  padding: 0 14px;
+  padding: 8px 14px;
   border: 1px solid var(--art);
   background: var(--paper);
+  line-height: 20px;
   cursor: pointer;
 }
 .reason:has(input:checked) {
   border: 2px solid var(--green);
-  padding: 0 13px;
+  padding: 7px 13px;
   font-weight: 600;
 }
 .reason input {
+  flex: none;
   width: 18px;
   height: 18px;
   margin: 0;

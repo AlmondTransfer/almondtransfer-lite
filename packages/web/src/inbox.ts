@@ -118,7 +118,7 @@ function ended(id: string, code: string): boolean {
     code === "expired" ? "This request has ended" : "This inbox is gone",
     code === "expired"
       ? "Its files have been deleted."
-      : "Its files have been deleted, or the link is wrong.",
+      : "It was deleted or taken down, or the link is wrong.",
   );
   return true;
 }

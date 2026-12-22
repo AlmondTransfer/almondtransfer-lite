@@ -1,12 +1,12 @@
-// "Report abuse" (D41): a link used for phishing, malware, copyright infringement or other abuse. What
+// "Report abuse" (D41): a link used for phishing, malware, violence, child sexual abuse or other abuse. What
 // is sent: the request's id, what the reporter wrote, and the request's name and message as this
-// browser read them. Never a key.
+// browser read them. Never a key. Once it is sent, the page only says thank you (D73).
 import {
   openRequest,
   reportRequest,
   type Api,
-  type Report,
 } from "@almondtransfer-lite/client";
+import { isReason, REASONS } from "@almondtransfer-lite/server/reasons";
 import { h, fill, icons } from "./dom.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, page, status } from "./layout.ts";
@@ -14,18 +14,8 @@ import { fit, readReportedLink } from "./reporting.ts";
 import { rememberedLinkKey } from "./store.ts";
 import { codeOf, problem } from "./words.ts";
 
-const REASONS: readonly (readonly [Report["reason"], string])[] = [
-  ["phishing", "Phishing or a scam"],
-  ["malware", "Malware"],
-  ["copyright", "Copyright"],
-  ["other", "Something else"],
-];
-
 /** The server refuses a report that says less (D50). */
 const DETAILS_MIN = 15;
-
-const isReason = (value: unknown): value is Report["reason"] =>
-  REASONS.some(([reason]) => reason === value);
 
 function field(id: string, label: string, note: string, input: Element) {
   return h(
@@ -107,7 +97,7 @@ export function reportPage(api: Api, from: string): void {
       h(
         "div",
         { class: "reasons" },
-        ...REASONS.map(([value, label]) =>
+        ...Object.entries(REASONS).map(([value, label]) =>
           h(
             "label",
             { class: "reason" },
@@ -212,7 +202,7 @@ export function reportPage(api: Api, from: string): void {
       h(
         "p",
         { class: "lede" },
-        "Tell us about a link used for phishing, malware, copyright infringement or other abuse.",
+        "Tell us about a link used for phishing, malware, harassment, violence, child sexual abuse or anything else that breaks the law.",
       ),
     ],
     main: [form],

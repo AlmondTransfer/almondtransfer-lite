@@ -136,9 +136,10 @@ the right; on a phone the green part sits above the action.
   its security policy.
 - **Report abuse** (`/report`), in every page's footer, **Report this request** on every send page, and
   **Report these files** on every page of shared files:
-  the link, what's wrong (phishing or a scam, malware, copyright, something else), what happened (at
+  the link, what's wrong (phishing or a scam, malware, harassment or threats, violence or extremism,
+  private images shared without consent, child sexual abuse, copyright, something else), what happened (at
   least 15 characters, D50) and an email (optional). An inbox link is refused before anything is sent
-  (D41).
+  (D41). After it is sent the page only says thank you (operator, D73).
 - **Terms of service** (`/terms`, with what may not be done) and **Privacy notice** (`/privacy`), in
   every page's footer on the hosted service (D56): plain words, in this project's own (D51).
 
@@ -173,7 +174,8 @@ sending's time left. **One clock for a share**: it starts when the last file has
 - On an instance deployed to Cloudflare by `scripts/deploy.ts` only: "Connections to this site and its storage
   also use post-quantum key exchange when your browser supports it" (D61, checked after every deploy).
 - "Files are deleted 3 days after they arrive" (or the time chosen), "or sooner if you delete them." For
-  shared files: "deleted when the link ends."
+  shared files: "deleted when the link ends." Where this is told in detail (the questions, How it works, the
+  terms and the privacy notice), so is the one exception: files we must keep longer for the police (D73).
 - "Only you can open them", about files someone asked for only. About shared files: "Anyone with this link
   can open the files."
 - The first page's promises (D63), true of both tabs (D71): "Zero knowledge: We can't open your files. Only
@@ -191,9 +193,9 @@ sending's time left. **One clock for a share**: it starts when the last file has
 requests, files, bytes and downloads per day to run the service and stop abuse, and those counts hold no IP
 address, file name or content; to limit how many requests one connection makes in a day, it keeps a
 coded form of the IP address until the day ends, then deletes it; a copy of each abuse report goes to the
-people who run the site, who keep it as long as they need to deal with the abuse; anyone
-with the request link can send files; the requester cannot verify who sent them; anyone with a share link
-can open its files; a compromised website
+people who run the site, who keep it as long as they need to deal with the abuse; a link may be taken
+down, and files may be kept longer for the police; anyone with the request link can send files; the
+requester cannot verify who sent them; anyone with a share link can open its files; a compromised website
 could serve altered code (`THREAT-MODEL.md`).
 
 ## Out of scope for v1

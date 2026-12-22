@@ -46,7 +46,7 @@ export async function sharedPage(
       code === "expired" ? "This link has ended" : "These files are gone",
       code === "expired"
         ? "Its files have been deleted. Ask for a new link."
-        : "They have been deleted, or the link is wrong.",
+        : "They were deleted or taken down, or the link is wrong.",
     );
     return true;
   };

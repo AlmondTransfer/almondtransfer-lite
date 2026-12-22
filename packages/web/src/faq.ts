@@ -72,7 +72,7 @@ export function faqPage(): void {
       ),
       question(
         "How long are files kept?",
-        `For the time you choose, at most ${longest}. Files you share are deleted when their link ends; files sent to your inbox, that long after they arrive. You can delete them sooner.`,
+        `For the time you choose, at most ${longest}. Files you share are deleted when their link ends; files sent to your inbox, that long after they arrive. You can delete them sooner. The one exception is when we must keep them longer for the police.`,
       ),
       question(
         "What are the limits?",

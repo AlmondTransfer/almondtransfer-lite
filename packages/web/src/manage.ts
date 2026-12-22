@@ -113,7 +113,9 @@ export async function managePage(api: Api, id: string): Promise<void> {
       if (code === "expired" || code === "not-found")
         gone(
           code === "expired" ? "This link has ended" : "These files are gone",
-          "The files have been deleted.",
+          code === "expired"
+            ? "The files have been deleted."
+            : "They were deleted or taken down.",
         );
       else failed(error);
       return;

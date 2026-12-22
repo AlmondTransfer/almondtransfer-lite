@@ -72,6 +72,7 @@ export function howPage(): void {
       section(
         "Limits",
         `Every link works for at most ${longest}. Files you share are deleted when their link ends, and files sent to your inbox at most ${longest} after they arrive, or sooner if you delete them. They leave our storage within minutes.`,
+        "We may take a link down, and delete its files sooner, if it is used to break the law or our rules. The one time files are kept longer, still encrypted, is when we must keep them for the police.",
         `Each link you share holds at most ${String(share.maxFiles)} files and ${size(share.maxBytes)} in all. Each request takes at most ${String(Math.max(...plan.maxFiles))} files and ${size(Math.max(...plan.maxBytes))} in all.`,
         "When you ask, anyone with the link to share can send you files, and you can't tell which of them sent what.",
       ),

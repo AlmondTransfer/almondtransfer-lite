@@ -24,6 +24,8 @@
 // - "report abuse": with report.ts adding the link's key to the report (the server refused the extra
 //   field, so no thanks were shown); and with reporting.ts not refusing inbox links (the refusal
 //   changed). On 2026-12-18, with report.ts not checking what happened is at least 15 characters.
+// - "locks the link for everyone" (2026-12-22): with the server not locking it; with the page saying what
+//   follows, before it is sent and after; and with the inbox saying its files are deleted.
 // - "a password" (2026-12-18): with the inbox page sending what was typed to /api/ping (found in a
 //   recorded address); with store.ts treating a password inbox as openable from its secret alone (no
 //   question asked); and with the links page showing the password at first.
@@ -1202,6 +1204,52 @@ test("the links page: Share sends only the link to share, the inbox opens in a n
   } finally {
     await context.close();
     await plain.close();
+  }
+});
+
+test("a report of child sexual abuse locks the link for everyone, and the page only says thank you", async ({
+  browser,
+}) => {
+  const requester = await browser.newContext({ baseURL: BASE });
+  const reporter = await browser.newContext({ baseURL: BASE });
+  try {
+    const page = await requester.newPage();
+    await page.goto("/ask");
+    await page.locator("button.ask").click();
+    const share = (await page.locator("#share-link").textContent()) ?? "";
+    const inbox = (await page.locator("#inbox-link").textContent()) ?? "";
+
+    const tab = await reporter.newPage();
+    await tab.goto(share);
+    await expect(tab.locator("button.send")).toBeVisible(); // it works
+    await tab.getByRole("link", { name: "Report this request" }).click();
+    const main = tab.locator("main");
+    // Before and after, the page says nothing of what follows.
+    await tab.getByLabel("Child sexual abuse").click();
+    await expect(main).toContainText("Child sexual abuse");
+    await expect(main).not.toContainText(/lock|police|hour|delet|taken|down/i);
+    await tab.fill("#report-details", "It asks children for photos.");
+    const [posted] = await Promise.all([
+      tab.waitForRequest("**/api/requests/*/report"),
+      tab.getByRole("button", { name: "Send report" }).click(),
+    ]);
+    expect(posted.postDataJSON()).toMatchObject({ reason: "child-abuse" });
+    await expect(main).toHaveText(
+      "Thank you. Your report was sent.Back to the start",
+    );
+
+    await tab.goto(share);
+    await expect(
+      tab.getByText("This link doesn't work any more."),
+    ).toBeVisible();
+    await page.goto(inbox);
+    await expect(page.getByText("This inbox is gone")).toBeVisible();
+    await expect(
+      page.getByText("It was deleted or taken down, or the link is wrong."),
+    ).toBeVisible();
+  } finally {
+    await reporter.close();
+    await requester.close();
   }
 });
 

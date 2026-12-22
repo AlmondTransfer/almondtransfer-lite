@@ -67,11 +67,14 @@ export function termsPage(operator: Operator): void {
     section(
       "Abuse",
       p(
-        "We can't see what's in files, so we act on reports and on what we can see. If we believe a link breaks these terms or the law, we may stop it and delete its files, without notice. To report a link, use ",
+        "We can't see what's in files, so we act on reports and on what we can see. We may stop a link and delete its files at any time, without notice. To report a link, use ",
         link("/report", "Report abuse"),
         " at the bottom of any page, or write to ",
         mail(operator.abuse),
         ".",
+      ),
+      p(
+        "Where a serious crime may be involved, such as child sexual abuse, we may instead keep a link's files, encrypted as they are, past their time, and give them to the police with what we hold about the link.",
       ),
     ),
     section(
@@ -143,6 +146,7 @@ export function privacyPage(operator: Operator): void {
         `Encrypted files: until their time runs out, at most ${longest} after they arrive or are shared, or until you delete them. Files whose upload was never finished: at most a day. They leave our storage within minutes after that.`,
         "Daily counts of links, files, bytes and downloads, to run the service and stop abuse. They hold no IP address, file name or content.",
         "A coded form of your IP address, to limit how many links one connection makes in a day. It's deleted when the day ends.",
+        "Where a serious crime may be involved, such as child sexual abuse, we may keep a link's encrypted files, its details and the reports about it past the times given here, for the police, and only for as long as that takes.",
         `Abuse reports: what the reporter wrote, their email if they gave one, which link, and its name and message as their browser read them. We keep them ${String(plan.keepReportsDays)} days. A copy is emailed to us, and we keep it as long as we need to deal with the abuse.`,
       ),
     ),
@@ -182,7 +186,7 @@ export function privacyPage(operator: Operator): void {
         h(
           "li",
           {},
-          "Nobody else. We don't sell information or show ads. We give information to the authorities only when the law requires it, and we hold little.",
+          "Nobody else. We don't sell information or show ads. We give information to the authorities only when the law requires it, as it does for child sexual abuse, and we hold little.",
         ),
       ),
     ),
