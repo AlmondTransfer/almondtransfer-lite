@@ -39,6 +39,9 @@ then update as above. The database is brought up to date as the container starts
 to share files from your copy, set `PLAN: '{"share": false}'` ("Settings"): the server then refuses every new
 share. The Share files tab stays on the first page, and says so when someone tries it.
 
+**From 2.0 to 2.1**: update as above. There is nothing to change. 2.1 can email people when files reach
+their inbox. That is off until you set `MAIL_URL`, `MAIL_KEY` and `MAIL_FROM` (below).
+
 ## Check the image
 
 The image is built for amd64 and arm64 by the repository's own workflow
@@ -50,7 +53,7 @@ gh attestation verify oci://ghcr.io/almondtransfer/almondtransfer-lite:2 --repo 
 ```
 
 `:2` follows the latest 2.x release. To update only when you choose, put a whole version, such as
-`:2.0.0`, in `compose.yaml`.
+`:2.1.0`, in `compose.yaml`.
 
 ## Back up
 
