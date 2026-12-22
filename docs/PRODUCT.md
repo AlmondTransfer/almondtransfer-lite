@@ -33,7 +33,8 @@ the right; on a phone the green part sits above the action.
 ### The first page: Share files, and Ask for files
 
 - **Two tabs above the form** (D71, operator 2026-12-21): **Share files** on the left, open at `/`, and
-  **Ask for files** at `/ask`, so a link can open either one.
+  **Ask for files** at `/ask`, so a link can open either one. Choosing one changes only the form; what was
+  chosen or typed in the other stays.
 - **The green column is the same for both.** At the top, large: **Post-quantum, end-to-end encryption**
   (also on the pages that a request link and a share link open). Then *Share and receive files
   privately.*, one line on what the two tabs do, and six promises (D63): Zero knowledge, Zero login, Zero

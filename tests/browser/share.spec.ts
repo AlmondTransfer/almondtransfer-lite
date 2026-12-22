@@ -9,7 +9,11 @@
 // - "a share with a password": with the password sent; with a link that does not say there is one; with a
 //   nearly right password taken.
 // - "the first page": with / opening Ask; with a headline of its own on /ask. Without /ask at all, the
-//   build stops: the page cannot be drawn.
+//   build stops: the page cannot be drawn. With a tab's click loading its page; with both tabs marked open.
+// - "a tab keeps": with a form made again each time; with a held key not noticed; with Back changing
+//   nothing; with no entry in the history; with a form still at work after a failure, on each tab; with the
+//   other tab's files still held once the new links are shown.
+// - "Back from the new links": with Back changing nothing there; with a form at work not noticed.
 // - "refuses more than": without the limit on files, and without the one on size.
 // - "stopped": with a stopped upload showing its link; with starting over deleting nothing.
 // - "asks before it is left": with the page never asking; with the password left out of what to copy.
@@ -19,7 +23,14 @@
 //   said for no limit.
 // - "reporting": with the report page sending the link as typed.
 import { readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Dialog,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import {
   fromBase64url,
   passwordRoot,
@@ -351,6 +362,7 @@ test("Share files is the first page and Ask for files has an address of its own;
   const sharePane = await pane();
   expect(sharePane.h1).toBe("Share and receive files privately.");
   const at = await tabs.boundingBox();
+  const drawn = await page.locator(".side").elementHandle();
 
   await tabs.getByRole("link", { name: "Ask for files" }).click();
   await expect(page).toHaveURL(`${BASE}/ask`);
@@ -360,6 +372,8 @@ test("Share files is the first page and Ask for files has an address of its own;
   await expect(page).toHaveTitle(/^Ask for files securely/);
   expect(await pane()).toEqual(sharePane);
   expect(await tabs.boundingBox()).toEqual(at); // the tabs stay where they are
+  // The green pane was not drawn again: it is the same one, in the same page.
+  expect(await drawn.evaluate((side) => side.isConnected)).toBe(true);
 
   // A link to that tab opens it directly, and the wordmark leads back to sharing.
   const linked = await page.context().newPage();
@@ -369,6 +383,125 @@ test("Share files is the first page and Ask for files has an address of its own;
     .getByRole("link", { name: "Almond Transfer Lite, home" })
     .click();
   await expect(linked.locator(".drop")).toBeVisible();
+});
+
+test("a tab keeps what is in it while the other is open; Back and Forward open them, and a key held a new page", async ({
+  browser,
+}) => {
+  const disk = makeFiles();
+  const context = await browser.newContext({ baseURL: BASE });
+  try {
+    const page = await context.newPage();
+    const tab = (name: string) =>
+      page
+        .getByRole("navigation", { name: "Share or ask" })
+        .getByRole("link", { name });
+    let asked = 0;
+    const answer = (dialog: Dialog) => {
+      asked++;
+      void dialog.accept();
+    };
+    page.on("dialog", answer);
+    await page.goto("/");
+    await choose(page, { files: [disk.path("two-m.txt")] });
+    await page.locator("#name").fill("Lease papers");
+    await expect(page.locator(".item-name")).toHaveText("two-m.txt");
+
+    await tab("Ask for files").click();
+    await expect(page.locator("button.ask")).toBeVisible();
+    await expect(page.locator("#name")).toHaveValue("");
+    await page.locator("#name").fill("Q4 receipts");
+
+    await page.goBack();
+    await expect(page).toHaveURL(`${BASE}/`);
+    await expect(page).toHaveTitle(/^Share files securely/);
+    await expect(page.locator(".item-name")).toHaveText("two-m.txt");
+    await expect(page.locator("#name")).toHaveValue("Lease papers");
+    await page.goForward();
+    await expect(page).toHaveURL(`${BASE}/ask`);
+    await expect(page.locator("#name")).toHaveValue("Q4 receipts");
+
+    // Also after links could not be made.
+    let refused = 0;
+    const refuse = (route: Route) => {
+      refused++;
+      return route.abort();
+    };
+    await page.route(/\/api\/(requests|shares)$/, refuse);
+    for (const [name, submit, value] of [
+      ["Share files", "button.send", "Lease papers"],
+      ["Ask for files", "button.ask", "Q4 receipts"],
+    ] as const) {
+      await tab(name).click();
+      await page.locator(submit).click();
+      await expect.poll(() => refused).toBe(name === "Share files" ? 1 : 2);
+      await expect(page.locator(submit)).toBeEnabled();
+      await tab(
+        name === "Share files" ? "Ask for files" : "Share files",
+      ).click();
+      await tab(name).click();
+      await expect(page.locator("#name")).toHaveValue(value);
+    }
+    await page.unroute(/\/api\/(requests|shares)$/, refuse);
+
+    const [other] = await Promise.all([
+      context.waitForEvent("page"),
+      tab("Share files").click({ modifiers: ["ControlOrMeta"] }),
+    ]);
+    await expect(other.locator(".drop")).toBeVisible();
+    await expect(page.locator("#name")).toHaveValue("Q4 receipts");
+    expect(asked).toBe(0);
+    page.off("dialog", answer);
+
+    // The files are still there to lose, so leaving asks; not once this page shows new links instead.
+    expect(await asksToLeave(page)).toBe(true);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.resolve();
+    });
+    await page.locator("button.ask").click();
+    await page.getByRole("button", { name: "Copy inbox link" }).click();
+    await expect.poll(() => asksToLeave(page)).toBe(false);
+  } finally {
+    await context.close();
+    rmSync(disk.root, { recursive: true, force: true });
+  }
+});
+
+test("Back from the new links opens the tab before them, and a tab chosen while they are made is loaded afresh", async ({
+  page,
+}) => {
+  const tab = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Share or ask" })
+      .getByRole("link", { name });
+  await page.goto("/");
+  await tab("Ask for files").click();
+  await page.locator("button.ask").click();
+  await expect(page.locator("#inbox-link")).toBeAttached();
+  // Accepted: the inbox link is not copied, so it asks first.
+  let asked = 0;
+  page.on("dialog", (dialog) => {
+    asked++;
+    void dialog.accept();
+  });
+  await page.goBack();
+  await expect(page.locator(".drop")).toBeVisible();
+  await expect(page.locator("#inbox-link")).toHaveCount(0);
+  await expect(page).toHaveURL(`${BASE}/`);
+  expect(asked).toBe(1);
+
+  // The answer is held back, so the form is still at work when the other tab is chosen.
+  await tab("Ask for files").click();
+  let made = 0;
+  await page.route("**/api/requests", () => {
+    made++;
+  });
+  await page.locator("button.ask").click();
+  await expect.poll(() => made).toBe(1);
+  const before = await page.locator(".side").elementHandle();
+  await tab("Share files").click();
+  await expect(page.locator(".drop")).toBeVisible();
+  await expect(before.evaluate(() => true)).rejects.toThrow(); // it went with its page
 });
 
 test("the page refuses more than 20 files or 1 GB, and sends nothing", async ({

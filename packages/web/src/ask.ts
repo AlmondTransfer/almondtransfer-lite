@@ -16,14 +16,15 @@ import {
   first,
   noteFields,
   optionsBox,
+  working,
 } from "./form.ts";
-import { homePage } from "./home.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, copy, page, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
 import { passwordShown, qrCode, shareSheet } from "./links.ts";
 import { passwordSection } from "./password.ts";
 import { encodeSecret, inboxes } from "./store.ts";
+import { keepUnsent } from "./upload.ts";
 import { codeOf, plural, problem, size, timeLeft } from "./words.ts";
 
 const plan = defaultPlan;
@@ -35,7 +36,9 @@ const PREFERRED = {
   maxFiles: 25,
   downloadsPerFile: 3,
 } as const;
-export function askPage(api: Api): void {
+
+/** The form on the Ask for files tab. */
+export function askForm(api: Api): HTMLFormElement {
   armHumanCheck();
   const keepHint = h("p", { class: "hint" });
   const showKeep = (seconds: number) => {
@@ -130,6 +133,7 @@ export function askPage(api: Api): void {
       return;
     }
     submit.disabled = true;
+    working(form, true);
     said.textContent = "Making your links…";
     let check: string | undefined;
     try {
@@ -138,6 +142,7 @@ export function askPage(api: Api): void {
       });
     } catch (error) {
       submit.disabled = false;
+      working(form, false);
       said.textContent = problem(codeOf(error));
       return;
     }
@@ -160,6 +165,7 @@ export function askPage(api: Api): void {
       );
     } catch (error) {
       submit.disabled = false;
+      working(form, false);
       said.textContent = problem(codeOf(error));
       return;
     }
@@ -181,9 +187,7 @@ export function askPage(api: Api): void {
     readyPage(created, choice, chosenPassword);
   }
 
-  homePage("/ask", "Ask for files securely, with post-quantum encryption", [
-    form,
-  ]);
+  return form;
 }
 
 function readyPage(
@@ -197,6 +201,7 @@ function readyPage(
   },
   password: string | undefined,
 ): void {
+  keepUnsent(false); // files chosen on the other tab go with that page
   const origin = location.origin;
   const shareLink = requestLink(origin, created.requestId, created.linkKey);
   const inboxLink = privateLink(

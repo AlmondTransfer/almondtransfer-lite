@@ -43,6 +43,12 @@ export function choices(
 export const chosen = (form: HTMLFormElement, name: string) =>
   Number(new FormData(form).get(name));
 
+/** Marks a form while it makes its links, so that its page is not changed under it (home.ts). */
+export function working(form: HTMLFormElement, on: boolean): void {
+  if (on) form.dataset["working"] = "";
+  else delete form.dataset["working"];
+}
+
 /** The name and the message, both optional. */
 export function noteFields(examples: { name: string; message: string }) {
   const name = h("input", {

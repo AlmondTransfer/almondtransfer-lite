@@ -1,9 +1,10 @@
 // Chooses the screen from the address. A link's secret part, after #, is read once and then removed
 // from the address bar and history (FORMAT.md section 2).
 import { apiAt } from "@almondtransfer-lite/client";
-import { askPage } from "./ask.ts";
+import { askForm } from "./ask.ts";
 import { h } from "./dom.ts";
 import { faqPage } from "./faq.ts";
+import { homePage } from "./home.ts";
 import { howPage } from "./how.ts";
 import { inboxPage } from "./inbox.ts";
 import { page } from "./layout.ts";
@@ -12,7 +13,7 @@ import { managePage } from "./manage.ts";
 import { operator } from "./operator.ts";
 import { reportPage } from "./report.ts";
 import { sendPage } from "./send.ts";
-import { sharePage } from "./share.ts";
+import { shareForm } from "./share.ts";
 import { sharedPage } from "./shared.ts";
 
 const api = apiAt("");
@@ -26,9 +27,18 @@ addEventListener("hashchange", () => {
 
 const [, kind, id = ""] = /^\/([rosm])\/([A-Za-z0-9_-]{22})$/.exec(path) ?? [];
 
+const home = (at: "/" | "/ask") => {
+  homePage(at, {
+    "/": () =>
+      shareForm(api, () => {
+        home("/");
+      }),
+    "/ask": () => askForm(api),
+  });
+};
+
 async function route(): Promise<void> {
-  if (path === "/") sharePage(api);
-  else if (path === "/ask") askPage(api);
+  if (path === "/" || path === "/ask") home(path);
   else if (path === "/how") howPage();
   else if (path === "/faq") faqPage();
   else if (path === "/report") reportPage(api, fragment);

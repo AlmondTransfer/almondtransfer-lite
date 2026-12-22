@@ -14,8 +14,14 @@ import {
 import { toBase64url } from "@almondtransfer-lite/crypto";
 import { defaultPlan, NO_LIMIT } from "@almondtransfer-lite/server/plan";
 import { h, icons } from "./dom.ts";
-import { choices, chosen, duration, noteFields, optionsBox } from "./form.ts";
-import { homePage } from "./home.ts";
+import {
+  choices,
+  chosen,
+  duration,
+  noteFields,
+  optionsBox,
+  working,
+} from "./form.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, copy, page, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
@@ -44,7 +50,8 @@ function stops(files: readonly Picked[]): string | undefined {
   return undefined;
 }
 
-export function sharePage(api: Api): void {
+/** The form on the Share files tab. `over` opens the first page again. */
+export function shareForm(api: Api, over: () => void): HTMLFormElement {
   armHumanCheck();
   const items: Item[] = [];
   const said = status();
@@ -132,6 +139,7 @@ export function sharePage(api: Api): void {
       ...(chosenPassword !== undefined && { password: chosenPassword }),
     };
     submit.disabled = true;
+    working(form, true);
     said.textContent = "Getting ready…";
     let created: CreatedShare;
     try {
@@ -141,18 +149,15 @@ export function sharePage(api: Api): void {
       said.textContent = "Getting ready…";
       created = await createShare(api, terms, check);
     } catch (error) {
+      working(form, false);
       draw(problem(codeOf(error)));
       return;
     }
-    await upload(api, { created, terms, items, done: new Set() });
+    await upload(api, { created, terms, items, done: new Set(), over });
   }
 
-  homePage(
-    "/",
-    "Share files securely or ask for them, with post-quantum encryption",
-    [form],
-  );
   draw();
+  return form;
 }
 
 /** A share being made. */
@@ -161,6 +166,7 @@ interface Sharing {
   terms: ShareChoices;
   items: Item[];
   done: Set<Picked>;
+  over: () => void;
 }
 
 const side = (title: string, ...more: (HTMLElement | false)[]) => [
@@ -215,7 +221,7 @@ async function upload(api: Api, sharing: Sharing): Promise<void> {
       over: () => {
         // What was uploaded goes now; if that fails, within a day (D71).
         deleteShare(api, requestId, created.manageToken).catch(() => undefined);
-        sharePage(api);
+        sharing.over();
       },
     });
   }

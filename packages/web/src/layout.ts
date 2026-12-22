@@ -75,9 +75,13 @@ export interface Parts {
   main: Child[];
 }
 
+export function titled(title: string): void {
+  document.title = `${title} — ${productName}`;
+}
+
 /** Draws a page. Returns the main column, which the page fills as it changes. */
 export function page(parts: Parts): HTMLElement {
-  document.title = `${parts.title} — ${productName}`;
+  titled(parts.title);
   const main = h("div", { class: "main-inner" }, ...parts.main);
   fill(
     app(),

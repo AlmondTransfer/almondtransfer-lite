@@ -8,7 +8,7 @@
 // before the script); with How it works' drawn file holding the first page's words (not the same words
 // after); with a link's page answered from the first page's file (pageFile giving /index); and with
 // the manifest naming a 512-pixel icon by the 192-pixel file. On 2026-12-22, in Chromium, with a share's
-// page answered from the first page's file.
+// page answered from the first page's file, and with the address to share left as it was on the other tab.
 import { expect, test, type Page } from "@playwright/test";
 import { SITE_PAGES } from "../../packages/web/build.ts";
 
@@ -72,6 +72,15 @@ test("each page anyone may land on carries its words, title and address before a
     expect(await wordsIn(blank, raw), path).toBe("");
     expect(raw, path).not.toContain('rel="canonical"');
   }
+  // The address follows the tab, as phones share it and not the one in the address bar (D71).
+  await page.goto(`${CHECKED}/`);
+  const address = page.locator('link[rel="canonical"]');
+  await expect(address).toHaveAttribute("href", `${CHECKED}/`);
+  await page
+    .getByRole("navigation", { name: "Share or ask" })
+    .getByRole("link", { name: "Ask for files" })
+    .click();
+  await expect(address).toHaveAttribute("href", `${CHECKED}/ask`);
   expect(said).toEqual([]);
 });
 
