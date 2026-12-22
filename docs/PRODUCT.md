@@ -67,7 +67,7 @@ the right; on a phone the green part sits above the action.
   full in two boxes that look different, and **Ask for more files**, back to the form:
   1. **Your inbox link**, marked "Keep private". First, in red: *Save this link now.
      Don't share it. If you lose it, we can't get it back.* Then **Copy inbox link**, **Email it to myself** (D77), which writes it into an
-     email in the person's own mail program, and **Open your inbox**, in a new tab so the links stay on
+     email in the person's own mail program, **Save as file** (D78), a small text file with the link, and **Open your inbox**, in a new tab so the links stay on
      screen. With a password, the warning names both, and the password is shown hidden, with
      an eye to show it and **Copy password**. Under them, on an instance that sends email, **Get an email
      when files arrive** (optional; D75): an address, and **Validate email**. It says that this

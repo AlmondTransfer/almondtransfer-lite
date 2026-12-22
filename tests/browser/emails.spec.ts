@@ -9,7 +9,11 @@
 // link turning them on; a second stop saying nothing; the form shown where no email is sent; and the words
 // about it on every instance, or on none. For the inbox link emailed to oneself: the link to share in it; the
 // address not escaped, or taken half typed; the inbox link sent to the server; the password told; no word on
-// where to look for it; enough to leave where the browser keeps nothing, and never enough.
+// where to look for it; enough to leave where the browser keeps nothing, and never enough. For the inbox
+// link saved as a file: the link to share, or the password, in it; the link sent to the server; the name not
+// made safe; no mark of UTF-8; the password counted as saved; enough to leave where the browser keeps
+// nothing, and never enough; and the email's words saying "file".
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { asksToLeave, recordAll } from "./app.ts";
 
@@ -199,7 +203,7 @@ test("Email it to myself writes the inbox link to its owner, through their own m
   if (!elsewhere) throw new Error("no browser");
   await elsewhere.goto(PLAIN + new URL(inbox).pathname);
   await expect(elsewhere.locator("main")).toContainText(
-    "search your mail for \u201cMy inbox link\u201d",
+    "search your mail or files for \u201cMy inbox link\u201d",
   );
   await elsewhere.goto("about:blank");
   await elsewhere.goto(inbox);
@@ -217,6 +221,50 @@ test("Email it to myself writes the inbox link to its owner, through their own m
     "It also needs your password, which is not in this email.",
   );
   expect(locked.body).not.toContain(password);
+});
+
+test("Save as file saves the inbox link, and sends nothing", async ({
+  page,
+  context,
+}) => {
+  const seen = recordAll(context);
+  const saved = async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Save as file" }).click(),
+    ]);
+    return {
+      name: download.suggestedFilename(),
+      text: await readFile(await download.path(), "utf8"),
+    };
+  };
+  const { inbox, share } = await ask(page, "Q4: receipts/2026.");
+  expect(await asksToLeave(page)).toBe(true);
+  const before = seen.length;
+  const file = await saved();
+  // Browsers replace the ":" and "/" themselves; the last "." is ours to remove.
+  expect(file.name).toBe("My inbox link - Q4_ receipts_2026.txt");
+  expect(file.text.startsWith("\ufeffThis link opens your inbox")).toBe(true);
+  expect(file.text.split("\r\n")).toContain(inbox);
+  expect(file.text).toContain("Keep it private.");
+  expect(file.text).not.toContain(new URL(share).hash.slice(1));
+  expect(await asksToLeave(page)).toBe(false);
+  expect(before).toBeGreaterThan(0); // positive control: calls are recorded
+  expect(seen.join("\n")).not.toContain(new URL(inbox).hash.slice(1));
+
+  // With a password, the file says so, and never which.
+  await page.goto("/ask");
+  await page.locator("#password-on").check();
+  await page.locator("button.ask").click();
+  const password = await page.locator("#inbox-password").inputValue();
+  expect(password.length).toBeGreaterThan(11);
+  const locked = await saved();
+  expect(locked.name).toBe("My inbox link.txt");
+  expect(locked.text).toContain(
+    "It also needs your password, which is not in this file.",
+  );
+  expect(locked.text).not.toContain(password);
+  expect(await asksToLeave(page)).toBe(true); // the password is still to be saved
 });
 
 test("an owner asks for emails, turns them on from the first one, and stops them", async ({
@@ -288,7 +336,7 @@ test("an owner asks for emails, turns them on from the first one, and stops them
   await expect(opened.locator("h1")).toHaveText("Open the link again");
 });
 
-test("where the browser keeps nothing, no email stands in for saving the link", async ({
+test("where the browser keeps nothing, no email or file stands in for copying the link", async ({
   page,
   browserName,
 }) => {
@@ -305,6 +353,10 @@ test("where the browser keeps nothing, no email stands in for saving the link", 
     });
   });
   await page.getByRole("link", { name: "Email it to myself" }).click();
+  expect(await asksToLeave(page)).toBe(true);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save as file" }).click();
+  await download;
   expect(await asksToLeave(page)).toBe(true);
   await signUp(page, address(browserName));
   await expect(page.locator(".notify [role=status]")).toContainText(

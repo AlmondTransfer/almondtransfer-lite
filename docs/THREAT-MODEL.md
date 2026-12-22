@@ -55,8 +55,8 @@
   email, which keeps its own record. It is optional, and the privacy notice says so.
 - **A link sent by email can be read by the mail providers on its way** (D76), like anything pasted into a
   message. A share's password, given another way, protects against that; the link to share of a request opens no
-  file. An inbox link that its owner emails to themselves (D77) opens the inbox for whoever can read that
-  mailbox, unless the inbox has a password.
+  file. An inbox link that its owner emails to themselves (D77), or saves as a file (D78), opens the inbox for
+  whoever can read that mailbox or file, unless the inbox has a password.
 - **Anyone with the request link can send files**, and the requester cannot verify which link holder sent
   them. The server alone cannot add files (C9), but it could hide files or regroup them into other
   sendings: which files arrived together is metadata it holds.

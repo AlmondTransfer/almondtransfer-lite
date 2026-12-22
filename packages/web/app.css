@@ -1115,7 +1115,7 @@ legend {
 .notify .card-text {
   margin-top: 8px;
 }
-/* One space between the buttons, now that there can be three. */
+/* One space between the buttons, now that there can be four. */
 .inbox-card .card-actions {
   gap: 16px;
 }

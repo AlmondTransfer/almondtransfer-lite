@@ -27,8 +27,10 @@ import {
   mailto,
   passwordShown,
   qrCode,
+  saveFile,
   shareSheet,
 } from "./links.ts";
+import { safeName } from "./names.ts";
 import { passwordSection } from "./password.ts";
 import { encodeSecret, inboxes } from "./store.ts";
 import { keepUnsent } from "./upload.ts";
@@ -308,7 +310,8 @@ function readyPage(
   if (!created.emails) created.root.fill(0); // else it signs the owner up for them, while the page is open
   // Asks before the page is left until the inbox link, and the password if there is one, are copied:
   // the password is never shown again, and the link only where this browser remembers the inbox (D62).
-  // There, asking for the emails, or emailing the link to oneself, is enough in place of copying it.
+  // There, asking for the emails, or emailing the link to oneself or saving it as a file, is enough in
+  // place of copying it: whether the email was sent, or the file kept, a page cannot know.
   const release = holdPage();
   const unsaved = new Set(
     password === undefined ? ["link"] : ["link", "password"],
@@ -372,19 +375,26 @@ function readyPage(
   );
   // The inbox link, from the owner to themselves: the one way it can be in their mail, as we never have it
   // (L2, D77). With their address, once they have typed it below.
+  const forMyself = (place: "email" | "file") => [
+    "This link opens your inbox on any device:",
+    inboxLink,
+    password === undefined
+      ? "Keep it private."
+      : `Keep it private. It also needs your password, which is not in this ${place}.`,
+    `Files can arrive until ${endsAt(created.expiresAt)}. Each one is deleted ${timeLeft(choice.expiresIn * 1000)} after it arrives.`,
+  ];
   const toMyself = (address: string) =>
-    mailto(address, titled("My inbox link"), [
-      "This link opens your inbox on any device:",
-      inboxLink,
-      password === undefined
-        ? "Keep it private."
-        : "Keep it private. It also needs your password, which is not in this email.",
-      `Files can arrive until ${endsAt(created.expiresAt)}. Each one is deleted ${timeLeft(choice.expiresIn * 1000)} after it arrives.`,
-    ]);
+    mailto(address, titled("My inbox link"), forMyself("email"));
   const emailMyself = emailLink(
     "Email it to myself",
     "lime",
     toMyself(""),
+    keptElsewhere,
+  );
+  const asFile = saveFile(
+    "Save as file",
+    `${safeName(choice.name ? `My inbox link - ${choice.name}` : "My inbox link")}.txt`,
+    forMyself("file"),
     keptElsewhere,
   );
 
@@ -463,6 +473,7 @@ function readyPage(
           { class: "card-actions" },
           inboxButton,
           emailMyself,
+          asFile,
           passwordParts?.copyButton,
           h(
             "a",

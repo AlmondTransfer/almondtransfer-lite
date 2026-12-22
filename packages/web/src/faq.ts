@@ -94,7 +94,7 @@ export function faqPage(): void {
       ),
       question(
         "I lost my inbox link. What now?",
-        "On the browser where you asked, open this site: your inbox is listed on the first page. If you emailed the link to yourself, search your mail for \u201cMy inbox link\u201d. Without either, nobody can open the files, not even us. They are deleted when their time runs out.",
+        "On the browser where you asked, open this site: your inbox is listed on the first page. If you emailed the link to yourself or saved it as a file, search your mail or files for \u201cMy inbox link\u201d. Without any of these, nobody can open the files, not even us. They are deleted when their time runs out.",
       ),
       question(
         "Can I trust the files I receive?",

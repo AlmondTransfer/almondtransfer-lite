@@ -1,5 +1,5 @@
 // The parts of a page that hands over a link (ask.ts, share.ts): its QR code, the device's share sheet,
-// an email with the link in it, and the password to pass on or keep.
+// an email or a file with the link in it, and the password to pass on or keep.
 import { h, icons } from "./dom.ts";
 import { button, copy, passwordField } from "./layout.ts";
 import { qrImage } from "./qrimage.ts";
@@ -46,19 +46,45 @@ export const shareSheet = (title: string, url: string, shared?: () => void) =>
       )
     : null;
 
-/** An email as a mailto address. Such an email is plain text. */
-export function mailto(
-  to: string,
-  subject: string,
-  body: readonly (string | false)[],
-): string {
-  const text = body
+type Paragraphs = readonly (string | false)[];
+
+/** Plain text with the line ends that emails need, and that every text editor reads. */
+const plainText = (paragraphs: Paragraphs) =>
+  paragraphs
     .filter((part) => part !== false && part !== "")
     .join("\n\n")
     .replace(/\r?\n/g, "\r\n");
+
+/** An email as a mailto address. Such an email is plain text. */
+export function mailto(to: string, subject: string, body: Paragraphs): string {
   const address = to.split("@").map(encodeURIComponent).join("@");
-  return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText(body))}`;
 }
+
+/** Saves a small text file, made on this page: nothing is sent. */
+export const saveFile = (
+  label: string,
+  name: string,
+  text: Paragraphs,
+  saved: () => void,
+) =>
+  button(
+    label,
+    "lime",
+    () => {
+      // The mark at the start tells every text editor that this is UTF-8: dates can be in any language.
+      const file = new Blob(["\ufeff", plainText(text)], {
+        type: "text/plain",
+      });
+      const url = URL.createObjectURL(file);
+      h("a", { attrs: { href: url, download: name } }).click();
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 60_000); // Safari reads it only after its question to the person
+      saved();
+    },
+    icons.download(),
+  );
 
 /** Opens the person's own mail program with the email written: we send nothing, and never see the link.
  * In a new tab, so that mail on the web does not take this page's place. */
