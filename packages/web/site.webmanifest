@@ -1,7 +1,7 @@
 {
   "name": "Almond Transfer Lite",
   "short_name": "Almond Lite",
-  "description": "Share files. Ask for files. We can't open them. Post-quantum, end-to-end encryption.",
+  "description": "Share and receive files privately. Post-quantum, end-to-end encryption.",
   "start_url": "/",
   "scope": "/",
   "display": "browser",

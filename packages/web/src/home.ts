@@ -20,17 +20,11 @@ export function homePage(
     title,
     side: [
       pqMark(),
-      h(
-        "h1",
-        { class: "title" },
-        h("span", { class: "title-line" }, "Share files. Ask for files."),
-        " ",
-        h("span", { class: "title-line" }, "We can't open them."),
-      ),
+      h("h1", { class: "title" }, "Share and receive files privately."),
       h(
         "h2",
         { class: "lede" },
-        "Share files with one link, or ask anyone to send theirs to your private inbox. Files are encrypted on the device before they leave it.",
+        "Share files with a link, or ask for the ones you need. End-to-end encrypted, and built so not even we could open them with a quantum computer.",
       ),
     ],
     extra: [

@@ -349,7 +349,7 @@ test("Share files is the first page and Ask for files has an address of its own;
     ).toHaveText(choice);
   await expect(page).toHaveTitle(/^Share files securely/);
   const sharePane = await pane();
-  expect(sharePane.h1).toMatch(/Share files\.\s+Ask for files\./);
+  expect(sharePane.h1).toBe("Share and receive files privately.");
   const at = await tabs.boundingBox();
 
   await tabs.getByRole("link", { name: "Ask for files" }).click();

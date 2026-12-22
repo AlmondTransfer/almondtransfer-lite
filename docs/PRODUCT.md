@@ -35,8 +35,8 @@ the right; on a phone the green part sits above the action.
 - **Two tabs above the form** (D71, operator 2026-12-21): **Share files** on the left, open at `/`, and
   **Ask for files** at `/ask`, so a link can open either one.
 - **The green column is the same for both.** At the top, large: **Post-quantum, end-to-end encryption**
-  (also on the pages that a request link and a share link open). Then *Share files. Ask for files. We can't
-  open them.*, one sentence on what the site does, and six promises (D63): Zero knowledge, Zero login, Zero
+  (also on the pages that a request link and a share link open). Then *Share and receive files
+  privately.*, one line on what the two tabs do, and six promises (D63): Zero knowledge, Zero login, Zero
   tracking, Zero installs, Zero leftovers, Zero cost, each with one line. Under them, what this browser
   remembers: **Your shared files** and **Your inboxes**.
 - At the top of every page, **View source**, GitHub's mark linking to the code.
@@ -165,6 +165,10 @@ sending's time left. **One clock for a share**: it starts when the last file has
 
 **May say, because the code makes it true:**
 - "End-to-end encrypted." "Encrypted on your device before it is sent." "We can't open your files."
+- The first page's headline (D72): "Share and receive files privately." Under it: "End-to-end
+  encrypted, and built so not even we could open them with a quantum computer." It says "built so" because
+  that is what ML-KEM is designed for, not something anyone has proved. Never "complete privacy": we see
+  sizes, counts, times and IP addresses.
 - "Post-quantum: ML-KEM-768 with X25519 (hybrid)."
 - On an instance deployed to Cloudflare by `scripts/deploy.ts` only: "Connections to this site and its storage
   also use post-quantum key exchange when your browser supports it" (D61, checked after every deploy).

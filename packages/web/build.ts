@@ -219,7 +219,7 @@ export function headFor(head: PageHead): string {
 
 /** What the link preview's image shows (scripts/images.ts), for those who cannot see it. */
 const PREVIEW_ALT =
-  "Almond Transfer Lite. Post-quantum, end-to-end encryption. Share files. Ask for files. We can't open them. Free, open source, no account.";
+  "Almond Transfer Lite. Post-quantum, end-to-end encryption. Share and receive files privately. Free, open source, no account.";
 
 /** The head of every page as built, before an instance's own (prerender.ts, writeSiteFiles). */
 export const GENERIC_HEAD = headFor({

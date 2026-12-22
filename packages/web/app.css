@@ -306,9 +306,6 @@ button:disabled {
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
-.title-line {
-  display: block;
-}
 .lede {
   margin-top: 24px;
   max-width: 25em;
