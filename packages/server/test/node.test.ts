@@ -169,6 +169,7 @@ test("the app's own pages are answered from their own files, or else app.html, a
     `/o/${id}`,
     `/s/${id}`,
     `/m/${id}`,
+    `/e/${id}`,
   ]) {
     const page = await raw("GET", path);
     assert.equal(page.status, 200, path);
@@ -185,7 +186,7 @@ test("the app's own pages are answered from their own files, or else app.html, a
     // A link's page is not to be listed by search engines; the others may be.
     assert.equal(
       page.headers["x-robots-tag"],
-      /^\/[rosm]\//.test(path) ? "noindex" : undefined,
+      /^\/[rosme]\//.test(path) ? "noindex" : undefined,
       path,
     );
   }

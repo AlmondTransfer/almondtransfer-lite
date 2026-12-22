@@ -73,6 +73,7 @@ test(`the metadata is on ${backend}, with its migrations applied`, async () => {
         "0007_uploads.sql",
         "0008_shares.sql",
         "0009_abuse.sql",
+        "0010_notices.sql",
       ],
     );
   else
@@ -80,7 +81,7 @@ test(`the metadata is on ${backend}, with its migrations applied`, async () => {
       (await rows(db, sql(`PRAGMA user_version`))).map(
         (row) => row["user_version"],
       ),
-      [9],
+      [10],
     );
 });
 

@@ -4,6 +4,14 @@
 export interface RequestCreated {
   requestId: string;
   expiresAt: number;
+  /** True if its owner can ask for an email when files arrive (D75). */
+  emails: boolean;
+}
+
+/** POST /api/requests/:id/email */
+export interface EmailAsked {
+  /** The address was confirmed before, so no email was sent. */
+  confirmed: boolean;
 }
 
 /** POST /api/requests/:id/finish */
@@ -74,7 +82,7 @@ export interface DownloadIssued {
   downloadsLeft: number | null;
 }
 
-/** complete, abort, close, delete and remove */
+/** complete, abort, close, delete, remove, report and email/answer */
 export interface Done {
   ok: true;
 }

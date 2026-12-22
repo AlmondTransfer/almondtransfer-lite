@@ -26,6 +26,7 @@ import {
 import type { Reason } from "@almondtransfer-lite/server/reasons";
 import type {
   DownloadIssued,
+  EmailAsked,
   FileList,
   FileStarted,
   PartUrls,
@@ -109,6 +110,8 @@ export interface CreatedRequest {
   /** The request link's key. */
   linkKey: Uint8Array;
   expiresAt: number;
+  /** This instance can email the owner when files arrive. */
+  emails: boolean;
 }
 
 /** The keys of a new request or share, and what the server is given of them. */
@@ -172,6 +175,7 @@ export async function createRequest(
     password,
     linkKey,
     expiresAt: reply.expiresAt,
+    emails: reply.emails,
   };
 }
 
@@ -447,6 +451,38 @@ export async function deleteRequest(
   await withOwnerToken(root, (ownerToken) =>
     call(api, "POST", `/api/requests/${requestId}/delete`, { ownerToken }),
   );
+}
+
+/** Asks for an email when files arrive (D75). True if `email` was confirmed already; otherwise a first
+ * email is on its way to it, whose link confirms it. */
+export async function askForEmail(
+  api: Api,
+  requestId: string,
+  root: Uint8Array,
+  email: string,
+): Promise<boolean> {
+  const reply = await withOwnerToken(root, (ownerToken) =>
+    call(api, "POST", `/api/requests/${requestId}/email`, {
+      ownerToken,
+      email,
+    }),
+  );
+  return (reply as EmailAsked).confirmed;
+}
+
+export type EmailAnswer = "on" | "off";
+
+/** Turns those emails on, or stops them, with the token from an email's link. */
+export async function answerEmail(
+  api: Api,
+  requestId: string,
+  token: string,
+  answer: EmailAnswer,
+) {
+  await call(api, "POST", `/api/requests/${requestId}/email/answer`, {
+    token,
+    on: answer === "on",
+  });
 }
 
 export interface Report {

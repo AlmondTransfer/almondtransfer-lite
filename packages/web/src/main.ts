@@ -3,6 +3,7 @@
 import { apiAt } from "@almondtransfer-lite/client";
 import { askForm } from "./ask.ts";
 import { h } from "./dom.ts";
+import { emailsPage } from "./emails.ts";
 import { faqPage } from "./faq.ts";
 import { homePage } from "./home.ts";
 import { howPage } from "./how.ts";
@@ -25,7 +26,7 @@ addEventListener("hashchange", () => {
   location.reload();
 });
 
-const [, kind, id = ""] = /^\/([rosm])\/([A-Za-z0-9_-]{22})$/.exec(path) ?? [];
+const [, kind, id = ""] = /^\/([rosme])\/([A-Za-z0-9_-]{22})$/.exec(path) ?? [];
 
 const home = (at: "/" | "/ask") => {
   homePage(at, {
@@ -48,6 +49,7 @@ async function route(): Promise<void> {
   else if (kind === "o") await inboxPage(api, id, fragment);
   else if (kind === "s") await sharedPage(api, id, fragment);
   else if (kind === "m") await managePage(api, id);
+  else if (kind === "e") emailsPage(api, id, fragment);
   else
     page({
       title: "Not found",

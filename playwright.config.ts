@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const port = 4173;
 /** The app with the bot check on (scripts/test-browser.ts), its check page on localhost. */
 const checkedPort = 4174;
+/** Keeps the emails both send, for the tests to read (tests/browser/mailbox.ts). */
+const mailPort = 4175;
 const large = /large\.spec\.ts$/;
 
 const environment = () =>
@@ -12,6 +14,13 @@ const environment = () =>
     ),
   );
 
+const mail = (appPort: number) => ({
+  MAIL_URL: `http://127.0.0.1:${String(mailPort)}/`,
+  MAIL_KEY: "test",
+  MAIL_FROM: "notify@example.com",
+  APP_ORIGIN: `http://127.0.0.1:${String(appPort)}`,
+});
+
 const settings = {
   HOST: "127.0.0.1",
   DATABASE: ":memory:",
@@ -20,6 +29,8 @@ const settings = {
   PLAN: JSON.stringify({
     requestsPerVisitorPerDay: 1_000_000,
     sharesPerVisitorPerDay: 1_000_000,
+    emailsPerDay: 1_000_000,
+    confirmsPerVisitorPerDay: 1_000_000,
     // For the test that reads the report page while its link is locked behind it (D73).
     holdReported: true,
     rates: {
@@ -41,8 +52,19 @@ export default defineConfig({
   // pages, from the directory and with the throwaway Garage that scripts/test-browser.ts sets up.
   webServer: [
     {
+      command: "node tests/browser/mailbox.ts",
+      env: { ...environment(), PORT: String(mailPort) },
+      url: `http://127.0.0.1:${String(mailPort)}`,
+      reuseExistingServer: false,
+    },
+    {
       command: "node packages/server/src/main.ts",
-      env: { ...environment(), ...settings, PORT: String(port) },
+      env: {
+        ...environment(),
+        ...settings,
+        ...mail(port),
+        PORT: String(port),
+      },
       url: `http://127.0.0.1:${String(port)}`,
       reuseExistingServer: false,
     },
@@ -51,6 +73,7 @@ export default defineConfig({
       env: {
         ...environment(),
         ...settings,
+        ...mail(checkedPort),
         PORT: String(checkedPort),
         STATIC_DIR: process.env["CHECKED_STATIC_DIR"] ?? "",
         CHECK_DIR: process.env["CHECKED_CHECK_DIR"] ?? "",

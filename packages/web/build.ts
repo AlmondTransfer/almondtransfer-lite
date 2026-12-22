@@ -387,6 +387,7 @@ export async function buildApp(
   checkOrigin?: string,
   operator?: Operator,
   postQuantumTls = false,
+  emails = false,
 ): Promise<void> {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -395,6 +396,7 @@ export async function buildApp(
     OPERATOR:
       operator === undefined ? "" : JSON.stringify(operatorFrom(operator)),
     POST_QUANTUM_TLS: postQuantumTls ? "1" : "",
+    EMAILS: emails ? "1" : "",
   });
   const style = readFileSync(here("app.css"), "utf8");
   cpSync(here("fonts"), join(out, "fonts"), { recursive: true });

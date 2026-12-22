@@ -38,3 +38,5 @@
   Cache-Control: no-cache, no-transform
 /m/*
   Cache-Control: no-cache, no-transform
+/e/*
+  Cache-Control: no-cache, no-transform

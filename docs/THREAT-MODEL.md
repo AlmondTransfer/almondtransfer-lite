@@ -38,6 +38,7 @@
 | C11 | The bot check's script never runs on the app's origin, and its token is needed and checked by the server (D43, D54) | In real browsers: the check frame reads the app's storage and page, and is refused (SecurityError); the app ignores tokens posted by any other window or origin; a failing check tells the person and sends nothing. On the server: a missing, failing, overlong or wrong-hostname token is refused for asking, the first file of a delivery and reporting, and an instance without the check refuses a token; siteverify is sent only the secret and the token. Paired positives: the frame is at the check origin and the inbox is in the app's storage; the right token passes each call, through Cloudflare's own siteverify with its test keys. Built: `packages/server/test/human.test.ts`, `tests/browser/human.spec.ts`, `tests/deployed/check.spec.ts` |
 | C12 | On an instance deployed by `scripts/deploy.ts`, the pages, the check page and the bucket take post-quantum key exchange in TLS (X25519MLKEM768), and How it works says so only on such an instance (D61) | Offer each host that group alone and expect it chosen. Paired control: a group the host does not take is refused. How it works shows the line in the build that asks for it and not in the plain build, which the Docker image uses. Built: `tests/deployed/tls.spec.ts`, `tests/browser/human.spec.ts` |
 | C13 | A share link opens files and changes nothing; the sharer's manage token changes them and opens nothing (FORMAT.md §1b, D71) | Call the API with every value the link's secret gives, in either token's place: adding, finishing, removing and deleting are each refused. Paired positive: the manage token does each. The manage token cannot list or download; paired positive: the link's token can. Record every call while sharing and opening: no secret, password or identity. Built: `packages/server/test/shares.test.ts`, `packages/client/test/client.test.ts`, `tests/browser/share.spec.ts` |
+| C14 | An email about arrived files goes only to an address whose owner turned it on, and holds no secret, name or message (D75) | Ask for emails and send files without opening the first email's link, and with wrong tokens: nothing more is sent. Open the link in a real browser without pressing the button: nothing is called. Search every email for the link's secrets, the tokens, and the request's and files' names. Paired positives: once turned on, an email comes, and the same search finds the request's id. Built: `packages/server/test/notices.test.ts`, `tests/browser/emails.spec.ts` |
 
 ## Limits — said plainly in the product, never hidden
 
@@ -49,6 +50,9 @@
   about metadata. The first page's "Zero knowledge", with "We can't open your files. Only someone with the
   right link can." under it, is about the files and their names only (operator, 2026-12-19; D63, D71); How it
   works says what we see.
+- **Whoever asks for an email when files arrive gives us an address** (D75), kept until a day after the link
+  ends at the latest. With it, we could tie that request to a person, as could the service that sends the
+  email, which keeps its own record. It is optional, and the privacy notice says so.
 - **Anyone with the request link can send files**, and the requester cannot verify which link holder sent
   them. The server alone cannot add files (C9), but it could hide files or regroup them into other
   sendings: which files arrived together is metadata it holds.
@@ -84,6 +88,9 @@
   not know who shared the files and has a report button; a takedown works as for a request; and
   `"share": false` in `PLAN` turns sharing off without a new build. What remains: a share with no limit on
   downloads can spread widely until it ends or is taken down, and we cannot see what is in it.
+- **A stranger's address can be typed into the emails' form** (D75). It gets an email in our words
+  only, and none about files unless its owner presses the button. First emails are at most 5 a day to one
+  address, 20 from one visitor, and half of the day's emails in all.
 - **The request page is the phishing risk**: a stranger can write "Your bank needs your documents" as a
   request's name. Mitigations: show the name in a clearly marked "message from the requester" box, never
   in our own headings; a fixed line on every send page saying almondtransfer.app does not know who is

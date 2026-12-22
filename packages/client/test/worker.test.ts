@@ -152,6 +152,7 @@ test("the pages are served with the same safe headers as on Node", async () => {
     `/o/${id}`,
     `/s/${id}`,
     `/m/${id}`,
+    `/e/${id}`,
   ]) {
     const page = await server.fetch(path);
     assert.equal(page.status, 200, path);
@@ -174,7 +175,7 @@ test("the pages are served with the same safe headers as on Node", async () => {
     // A link's page is not to be listed by search engines; the others may be.
     assert.equal(
       page.headers.get("x-robots-tag"),
-      /^\/[rosm]\//.test(path) ? "noindex" : null,
+      /^\/[rosme]\//.test(path) ? "noindex" : null,
       path,
     );
   }

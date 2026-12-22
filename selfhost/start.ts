@@ -5,6 +5,9 @@
 //   S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
 //                  a bucket elsewhere, such as Cloudflare R2, instead of the image's own storage
 //   PLAN           this instance's own limits (packages/server/src/plan.ts, planWith)
+//   MAIL_URL, MAIL_KEY, MAIL_FROM
+//                  a service that sends email, for people who ask to be told when files arrive
+//                  (packages/server/src/main.ts)
 //   APP_ADDRESS, FILES_ADDRESS
 //                  other https addresses than DOMAIN's, such as https://localhost:8443 for a test
 // Everything kept is in /data: the database, the keys, the files and the certificates.
@@ -159,6 +162,7 @@ Object.assign(process.env, {
   TRUST_PROXY: "1",
   DATABASE: "/data/almondtransfer.sqlite",
   STATIC_DIR: SERVED,
+  ...(env("MAIL_URL") !== "" && { APP_ORIGIN: app.origin }),
 });
 await import("../packages/server/src/main.ts");
 

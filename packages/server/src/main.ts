@@ -9,10 +9,15 @@
 //   The bot check (D54), optional: TURNSTILE_SECRET and TURNSTILE_HOSTNAME (the check page's hostname,
 //   which Turnstile reports), and CHECK_HOST (the Host header of requests for the check page) with
 //   CHECK_DIR (the built check page, default packages/web/dist-check)
+//   Emails to people whose files arrived (notices.ts, D75), optional, all four or none: MAIL_URL, a
+//   service that takes a POST of JSON with from, to, subject, text and html, such as Resend's
+//   (https://api.resend.com/emails); MAIL_KEY, its key, sent as a bearer token; MAIL_FROM, the sender's
+//   address; and APP_ORIGIN, the app's own address, for the links in them
 // It logs each API call's method, path and status: never a body, a query string or an address. Every
 // minute it runs the sweep (sweep.ts).
 import { createServer } from "node:http";
 import { humanCheck } from "./human.ts";
+import { appOrigin, httpMail, type Mail } from "./mail.ts";
 import { nodeHandler, pathOf } from "./node.ts";
 import { planWith } from "./plan.ts";
 import { openSqlite } from "./sqlite.ts";
@@ -39,9 +44,21 @@ const human = humanCheck(
   process.env["TURNSTILE_SECRET"],
   process.env["TURNSTILE_HOSTNAME"],
 );
+const MAIL = ["MAIL_URL", "MAIL_KEY", "MAIL_FROM", "APP_ORIGIN"] as const;
+const mail: Mail | undefined = MAIL.some((name) => process.env[name])
+  ? {
+      origin: appOrigin(setting("APP_ORIGIN")),
+      send: httpMail(
+        setting("MAIL_URL"),
+        setting("MAIL_KEY"),
+        setting("MAIL_FROM"),
+      ),
+    }
+  : undefined;
 const checkHost = process.env["CHECK_HOST"];
 const deps: Deps = {
   ...(human && { human }),
+  ...(mail && { mail }),
   db: openSqlite(setting("DATABASE", "almondtransfer.sqlite")),
   storage: s3Storage({
     endpoint: setting("S3_ENDPOINT"),

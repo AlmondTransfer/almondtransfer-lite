@@ -28,9 +28,13 @@ const GiB = 1024 * MiB;
 describe("C3: the request link cannot list, download, close, remove or delete", () => {
   // Seen failing on 2026-12-17 with the token check removed (every guess got 200), and with GET
   // returning the owner token hash (the key list differed); on 2026-12-18 with remove's token check
-  // removed.
+  // removed; on 2026-12-22 with email's.
   test("every value the request link reveals is refused; the private link's token works", async () => {
-    const server = newServer();
+    const server = newServer(
+      undefined,
+      {},
+      { mail: { origin: "https://a.example", send: () => Promise.resolve() } },
+    );
     const requester = await newRequester();
     const id = await createRequest(server, requester);
     const { fileId, uploadToken } = await sendFile(
@@ -76,6 +80,7 @@ describe("C3: the request link cannot list, download, close, remove or delete", 
     const calls: [string, Record<string, unknown>][] = [
       [`/api/requests/${id}/list`, {}],
       [`/api/files/${fileId}/download`, {}],
+      [`/api/requests/${id}/email`, { email: "ada@example.com" }],
       [`/api/requests/${id}/close`, {}],
       [`/api/requests/${id}/remove`, { fileIds: [fileId] }],
       [`/api/requests/${id}/delete`, {}],

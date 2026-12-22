@@ -8,21 +8,26 @@
 //      them after, unless it is locked;
 //   2. removes from the bucket up to `batch` files that are deleted or aborted and not yet gone;
 //   3. moves one locked link's file to held/, and reminds the operator of locks that wait for them (held.ts);
-//   4. purges the rows of requests deleted or ended more than keepRowsDays ago, reports older than
+//   4. emails the owners who asked for it that files arrived, and deletes the addresses of links that
+//      have ended (notices.ts; D75);
+//   5. purges the rows of requests deleted or ended more than keepRowsDays ago, reports older than
 //      keepReportsDays, and usage records and alerts older than keepUsageDays (a trigger has already
 //      added each usage record to the daily totals, D47), and the per-visitor counts and salts of days
-//      that are over (D48).
+//      that are over (D48, D75).
 // Every step can be repeated: a run that stops halfway is finished by the next. The bucket's lifecycle
 // rules are the backstop if the sweep stops running.
 import { random, toBase64url } from "@almondtransfer-lite/crypto/bytes";
 import type { Deps } from "./api.ts";
 import { moveHeld, remindHeld } from "./held.ts";
+import { tellOwners } from "./notices.ts";
 import type { Plan } from "./plan.ts";
 import { notGone, removeObjects } from "./remove.ts";
 import { utcDay } from "./safeguards.ts";
 import { sql, type Statement } from "./sql.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Emails to owners in one run. */
+const TELL_BATCH = 10;
 /** Requests purged in one run, so a run stays short. */
 const PURGE_BATCH = 100;
 
@@ -94,7 +99,7 @@ export function markStatements(now: number, plan: Plan): Statement[] {
   ];
 }
 
-/** Step 4. */
+/** Step 5. */
 export function purgeStatements(now: number, plan: Plan): Statement[] {
   const rowsBefore = now - plan.keepRowsDays * DAY;
   const finished = `SELECT id FROM (
@@ -129,6 +134,7 @@ export function purgeStatements(now: number, plan: Plan): Statement[] {
     // A visitor's count, and the salt that hides their address, go once their day is over (D48).
     sql(`DELETE FROM visitors WHERE day < ?`, utcDay(now)),
     sql(`DELETE FROM salts WHERE day < ?`, utcDay(now)),
+    sql(`DELETE FROM emails_daily WHERE day < ?`, utcDay(now)),
   ];
 }
 
@@ -144,6 +150,7 @@ export async function sweep(
   const result = await removeObjects(deps, notGone(batch));
   await moveHeld(deps);
   await remindHeld(deps);
+  await tellOwners(deps, TELL_BATCH);
   await deps.db.batch(purgeStatements(now, deps.plan));
   return result;
 }

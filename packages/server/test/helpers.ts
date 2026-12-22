@@ -24,6 +24,7 @@ import { handle, type Deps } from "../src/api.ts";
 import { defaultPlan, type Plan } from "../src/plan.ts";
 import type {
   DownloadIssued,
+  EmailAsked,
   FileList,
   FileStarted,
   PartUrls,
@@ -104,6 +105,7 @@ function d1Database(): Sql {
 /** Any reply's fields: each call's own type is in replies.ts. */
 type AnyReply = Partial<
   RequestCreated &
+    EmailAsked &
     RequestForSender &
     FileStarted &
     PartUrls &
@@ -120,7 +122,7 @@ export interface Reply {
 export function newServer(
   plan: Plan = defaultPlan,
   defaultHeaders: Record<string, string> = {},
-  more: Pick<Deps, "alert" | "limiter" | "human"> & { db?: Sql } = {},
+  more: Pick<Deps, "alert" | "limiter" | "human" | "mail"> & { db?: Sql } = {},
 ) {
   let clock = Date.now();
   const { db: given, ...rest } = more;

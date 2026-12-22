@@ -66,6 +66,7 @@ test("each page anyone may land on carries its words, title and address before a
     `/o/${ID}`,
     `/s/${ID}`,
     `/m/${ID}`,
+    `/e/${ID}`,
     "/report",
   ]) {
     const raw = await (await request.get(`${CHECKED}${path}`)).text();

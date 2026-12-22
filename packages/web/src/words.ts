@@ -90,6 +90,16 @@ export function problem(code: string): string {
       return "You've made many links today. Please try again tomorrow.";
     case "busy":
       return "Almond Transfer Lite is busy right now. Please try again later.";
+    case "emails-off":
+      return "This site doesn't send emails.";
+    case "bad-email":
+      return "That doesn't look like an email address. Check it and try again.";
+    case "too-many-emails":
+      return "Too many of these emails were asked for today. Please try again tomorrow.";
+    case "emails-busy":
+      return "We can't send more of these emails today. Save your inbox link, and look there for your files.";
+    case "email-failed":
+      return "We couldn't send an email to that address. Check it and try again.";
     case "sharing-off":
       return "Sharing is turned off on this site for now. You can still ask for files.";
     case "nothing-shared":

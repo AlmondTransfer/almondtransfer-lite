@@ -94,14 +94,19 @@ const COUNTS = {
        ON CONFLICT (day, key) DO UPDATE SET shares = shares + 1
          WHERE shares < ?
        RETURNING shares`,
+  confirms: `INSERT INTO visitors (day, key, requests, confirms) VALUES (?, ?, 0, 1)
+       ON CONFLICT (day, key) DO UPDATE SET confirms = confirms + 1
+         WHERE confirms < ?
+       RETURNING confirms`,
 } as const;
 
-/** Counts a new request, or a new share, from the visitor today; false once they have made as many as
- * the plan allows. */
+/** Counts a new request, share or first email from the visitor today; false once there have been `most`.
+ * First emails are also counted by the address they go to (D75). */
 export async function countToday(
-  deps: Pick<Deps, "db" | "plan" | "now">,
+  deps: Pick<Deps, "db" | "now">,
   visitor: string,
   what: keyof typeof COUNTS,
+  most: number,
 ): Promise<boolean> {
   const day = utcDay(deps.now());
   const [, found] = await deps.db.batch([
@@ -128,16 +133,6 @@ export async function countToday(
       await crypto.subtle.sign("HMAC", hmac, new Uint8Array(utf8(visitor))),
     ),
   );
-  const [counted] = await rows(
-    deps.db,
-    sql(
-      COUNTS[what],
-      day,
-      key,
-      what === "shares"
-        ? deps.plan.sharesPerVisitorPerDay
-        : deps.plan.requestsPerVisitorPerDay,
-    ),
-  );
+  const [counted] = await rows(deps.db, sql(COUNTS[what], day, key, most));
   return counted !== undefined;
 }

@@ -19,6 +19,14 @@ import {
   HumanCheckUnavailable,
   type HumanCheck,
 } from "./human.ts";
+import { isEmail, type Mail } from "./mail.ts";
+import {
+  answerNotice,
+  arrivedStatement,
+  countEmail,
+  noticeOf,
+  signUp,
+} from "./notices.ts";
 import { NO_LIMIT, type Plan } from "./plan.ts";
 import { notGone, objectKey, removeObjects } from "./remove.ts";
 import { countToday, oneVisitor, type Limiter, type RateKind } from "./rate.ts";
@@ -28,6 +36,7 @@ import { guard } from "./safeguards.ts";
 import type {
   Done,
   DownloadIssued,
+  EmailAsked,
   FileList,
   FileStarted,
   PartUrls,
@@ -54,6 +63,8 @@ export interface Deps {
   readonly onError?: (error: unknown) => void;
   /** Sends the operator an alert from the safeguards (safeguards.ts). */
   readonly alert?: (subject: string, text: string) => Promise<void>;
+  /** Sends email to the owners of requests who ask for it (notices.ts). Without it, none is offered. */
+  readonly mail?: Mail;
   /** Counts each visitor's calls a minute (rate.ts). */
   readonly limiter?: Limiter;
   /** This call's visitor: the address the platform gives, for per-visitor limits. Never stored. */
@@ -455,7 +466,14 @@ async function keepRequest(
   const counted = terms.manageTokenHash === null ? "requests" : "shares";
   if (
     deps.visitor !== undefined &&
-    !(await countToday(deps, deps.visitor, counted))
+    !(await countToday(
+      deps,
+      deps.visitor,
+      counted,
+      counted === "shares"
+        ? deps.plan.sharesPerVisitorPerDay
+        : deps.plan.requestsPerVisitorPerDay,
+    ))
   )
     throw refuse(429, "too-many-today");
   if (!(await guard(deps, host(request), { requestsPerDay: 1 })))
@@ -490,7 +508,64 @@ async function keepRequest(
       id,
     ),
   ]);
-  return json(201, { requestId: id, expiresAt } satisfies RequestCreated);
+  return json(201, {
+    requestId: id,
+    expiresAt,
+    emails: deps.mail !== undefined && terms.manageTokenHash === null,
+  } satisfies RequestCreated);
+}
+
+/** The owner asks for an email when files arrive (D75): their address is stored, and a first email sent
+ * to it, whose link confirms it. */
+async function askForEmail(
+  request: Request,
+  deps: Deps,
+  id: string,
+): Promise<Response> {
+  const body = await readBody(request, ["ownerToken", "email"]);
+  const { mail, plan } = deps;
+  if (mail === undefined) throw refuse(403, "emails-off");
+  const found = await findRequest(deps.db, id);
+  // Everyone with a share's link has its owner token, and no files arrive in it.
+  if (found.manage_token_hash !== null) throw refuse(403, "forbidden");
+  await checkToken(body["ownerToken"], found.owner_token_hash);
+  notExpired(found.expires_at, deps.now());
+  if (found.closed_at !== null) throw refuse(409, "closed");
+  const { email } = body;
+  if (!isEmail(email)) throw refuse(400, "bad-email");
+  const already = await noticeOf(deps.db, id);
+  if (already?.["email"] === email && already["confirmed_at"] !== null)
+    return json(200, { confirmed: true } satisfies EmailAsked);
+  for (const [who, most] of [
+    [deps.visitor, plan.confirmsPerVisitorPerDay],
+    // An "@" is in no visitor's address, so the two never share a count.
+    [email.toLowerCase(), plan.confirmsPerAddressPerDay],
+  ] as const)
+    if (who !== undefined && !(await countToday(deps, who, "confirms", most)))
+      throw refuse(429, "too-many-emails");
+  if (!(await countEmail(deps, Math.ceil(plan.emailsPerDay / 2))))
+    throw refuse(503, "emails-busy");
+  try {
+    await signUp({ ...deps, mail }, id, email);
+  } catch (error) {
+    deps.onError?.(error);
+    throw refuse(503, "email-failed");
+  }
+  return json(200, { confirmed: false } satisfies EmailAsked);
+}
+
+/** Someone opened the link in one of those emails: it confirms the address, or stops them. */
+async function answerEmail(
+  request: Request,
+  deps: Deps,
+  id: string,
+): Promise<Response> {
+  const body = await readBody(request, ["token", "on"]);
+  if (typeof body["on"] !== "boolean") throw badRequest();
+  const token = bytesField(body["token"], TOKEN_LENGTH);
+  if (!(await answerNotice(deps, id, token, body["on"])))
+    throw refuse(404, "not-found");
+  return done();
 }
 
 async function listFiles(
@@ -1027,6 +1102,7 @@ async function completeFile(
       id,
       event,
     ),
+    arrivedStatement(id, event, now),
   ]);
   if (!updated?.length) {
     // Another call may have completed the same file first: its object stays.
@@ -1172,6 +1248,8 @@ const routes: readonly (readonly [string, RegExp, Handler])[] = [
   ["POST", new RegExp(`^/api/requests/${ID}/delete$`), deleteRequest],
   ["POST", new RegExp(`^/api/requests/${ID}/remove$`), removeFiles],
   ["POST", new RegExp(`^/api/requests/${ID}/report$`), reportRequest],
+  ["POST", new RegExp(`^/api/requests/${ID}/email$`), askForEmail],
+  ["POST", new RegExp(`^/api/requests/${ID}/email/answer$`), answerEmail],
   ["POST", new RegExp(`^/api/files/${ID}/parts$`), partUrls],
   ["POST", new RegExp(`^/api/files/${ID}/complete$`), completeFile],
   ["POST", new RegExp(`^/api/files/${ID}/abort$`), abortFile],
@@ -1184,6 +1262,7 @@ const KINDS = new Map<Handler, RateKind>([
   [createShare, "ask"],
   [createFile, "file"],
   [reportRequest, "report"],
+  [askForEmail, "ask"],
 ]);
 
 async function allowed(deps: Deps, kind: RateKind): Promise<boolean> {

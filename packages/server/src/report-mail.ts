@@ -76,7 +76,8 @@ const evidence = (id: string) =>
   sql(
     `SELECT r.created_at, count(f.id) AS files, coalesce(sum(f.body_size), 0) AS bytes,
             min(f.arrived_at) AS first, max(f.arrived_at) AS last,
-            coalesce(sum(r.downloads_per_file - f.downloads_left), 0) AS downloads
+            coalesce(sum(r.downloads_per_file - f.downloads_left), 0) AS downloads,
+            (SELECT email FROM notices WHERE request_id = r.id AND confirmed_at IS NOT NULL) AS owner
      FROM requests r LEFT JOIN files f ON f.request_id = r.id AND f.state = 'complete'
      WHERE r.id = ?`,
     id,
@@ -148,6 +149,11 @@ export function urgentEmail(
         : [
             `Its files arrived between ${time(held["first"])} and ${time(held["last"])}. Downloads of them in all: ${String(held["downloads"])}.`,
           ]),
+      ...(typeof held["owner"] === "string"
+        ? [
+            `Whoever made the link confirmed this address, to be told when files arrive: ${held["owner"]}`,
+          ]
+        : []),
       "We hold the encrypted files, their sizes and times, and this report. We have no accounts, and we keep no",
       "names or IP addresses. [Our hosting company, NAME, may hold more about connections.]",
       "The files open only with the full link, including the part after the # sign, which is never sent to us. The",

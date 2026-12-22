@@ -78,6 +78,12 @@ export interface Plan {
   /** Abuse reports emailed to the operator a day; the rest wait in the database (D50). Those of child
    * sexual abuse are counted apart, so no flood of others hides them. */
   readonly reportEmailsPerDay: number;
+  /** Emails to the owners of requests a day, all together (D75). First emails, which ask someone to confirm
+   * their address, are sent only while less than half are used, so asking for many stops no other. */
+  readonly emailsPerDay: number;
+  /** First emails a day asked for by one visitor, and sent to one address (D75). */
+  readonly confirmsPerVisitorPerDay: number;
+  readonly confirmsPerAddressPerDay: number;
   /** Service-wide thresholds (D19, D47): at 80% the operator is alerted; past 100% new requests and
    * uploads are refused. Downloads are only alerted on. Days are UTC. */
   readonly safeguards: {
@@ -121,6 +127,9 @@ export const defaultPlan: Plan = {
   requestsPerVisitorPerDay: 20,
   sharesPerVisitorPerDay: 5,
   reportEmailsPerDay: 50,
+  emailsPerDay: 100,
+  confirmsPerVisitorPerDay: 20,
+  confirmsPerAddressPerDay: 5,
   safeguards: {
     storedBytes: 200 * GiB,
     newBytesPerDay: 100 * GiB,
@@ -162,6 +171,9 @@ export function planWith(overrides: string | undefined): Plan {
     if (
       key === "requestsPerVisitorPerDay" ||
       key === "sharesPerVisitorPerDay" ||
+      key === "emailsPerDay" ||
+      key === "confirmsPerVisitorPerDay" ||
+      key === "confirmsPerAddressPerDay" ||
       key === "takedownAfterSeconds"
     ) {
       plan[key] = count(value, key);

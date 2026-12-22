@@ -4,7 +4,9 @@
 // are in packages/web/_headers, by the address asked of the assets. Settings come from the Worker's variables and secrets:
 //   S3_ENDPOINT, S3_REGION, S3_BUCKET (variables); S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY (secrets);
 //   optionally ALERTS, an email-sending binding, with ALERT_FROM and ALERT_TO (variables), for the
-//   safeguards' alerts (safeguards.ts). Without them, alerts are logged. RATE_API, RATE_ASK, RATE_FILE
+//   safeguards' alerts (safeguards.ts). Without them, alerts are logged. Optionally MAIL, another such
+//   binding, which may write to anyone, with MAIL_FROM and APP_ORIGIN (variables), for the emails owners
+//   ask for (notices.ts): without them, none are offered. RATE_API, RATE_ASK, RATE_FILE
 //   and RATE_REPORT are Cloudflare's rate-limiting bindings for the per-visitor limits (rate.ts), keyed
 //   by the address Cloudflare gives in CF-Connecting-IP. Optionally the bot check (human.ts, D54):
 //   TURNSTILE_SECRET (a secret) and TURNSTILE_HOSTNAME (a variable, the check page's hostname), both or
@@ -15,6 +17,7 @@ import { handle, type Deps } from "./api.ts";
 import { d1Sql, type D1Database } from "./d1.ts";
 import { humanCheck } from "./human.ts";
 import { isLinkPage, isPage, pageFile } from "./pages.ts";
+import { appOrigin, type Mail } from "./mail.ts";
 import { planWith } from "./plan.ts";
 import { s3Storage } from "./storage.ts";
 import { UNKNOWN_VISITOR, type Limiter, type RateKind } from "./rate.ts";
@@ -41,6 +44,17 @@ export interface Env {
   };
   ALERT_FROM?: string;
   ALERT_TO?: string;
+  MAIL?: {
+    send(message: {
+      from: { email: string; name: string };
+      to: string;
+      subject: string;
+      text: string;
+      html: string;
+    }): Promise<unknown>;
+  };
+  MAIL_FROM?: string;
+  APP_ORIGIN?: string;
   PLAN?: string;
   RATE_API: RateBinding;
   RATE_ASK: RateBinding;
@@ -73,10 +87,32 @@ const report = (error: unknown) => {
   );
 };
 
+function mailOf({ MAIL, MAIL_FROM, APP_ORIGIN }: Env): Mail | undefined {
+  if (!MAIL || !MAIL_FROM || !APP_ORIGIN) return undefined;
+  return {
+    origin: appOrigin(APP_ORIGIN),
+    send: (message) =>
+      MAIL.send({
+        from: { email: MAIL_FROM, name: "Almond Transfer Lite" },
+        ...message,
+      }).then(
+        () => undefined,
+        (error: unknown) => {
+          // Cloudflare's code only: its message may name the address.
+          const code =
+            error instanceof Error && "code" in error ? String(error.code) : "";
+          throw new Error(`mail: ${code || "not sent"}`);
+        },
+      ),
+  };
+}
+
 function deps(env: Env): Deps {
   const human = humanCheck(env.TURNSTILE_SECRET, env.TURNSTILE_HOSTNAME);
+  const mail = mailOf(env);
   return {
     ...(human && { human }),
+    ...(mail && { mail }),
     db: d1Sql(env.DB),
     storage: s3Storage({
       endpoint: env.S3_ENDPOINT,

@@ -13,12 +13,14 @@
 //   file through files_by_request; an earlier version of the check missed that). Leaving out
 //   files_complete_by_expiry still passes: files_by_expiry (0002) serves the query, though it also
 //   reads the files already deleted.
+// - "each statement" (2026-12-22): with each of notices.ts's statements reading a whole table.
 // - "gone quiet" (2026-12-21): with the sweep leaving quiet uploads, as before; and with part URLs not
 //   noted as the sender's activity (the one at work was cancelled too).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultPlan } from "../src/plan.ts";
 import { toMove, waiting } from "../src/held.ts";
+import { forgetStatement, toTell } from "../src/notices.ts";
 import { notGone } from "../src/remove.ts";
 import { rows, sql, type Statement } from "../src/sql.ts";
 import { StorageError } from "../src/storage.ts";
@@ -375,6 +377,8 @@ test(
       ),
       toMove,
       waiting(1),
+      toTell(Date.now(), 1),
+      forgetStatement(Date.now()),
       ...purgeStatements(Date.now(), defaultPlan),
     ];
     for (const statement of statements) {
@@ -392,7 +396,7 @@ test(
       // A scan reads every row of what it scans: allowed only through the partial indexes, which
       // hold just the rows the sweep is there to visit.
       for (const line of plan)
-        if (/^SCAN (files|requests|reports|usage|alerts)\b/.test(line))
+        if (/^SCAN (files|requests|reports|usage|alerts|f|r)\b/.test(line))
           assert.match(
             line,
             /^SCAN files USING (COVERING )?INDEX (files_uploading|files_to_remove)$|^SCAN requests USING (COVERING )?INDEX requests_held$/,

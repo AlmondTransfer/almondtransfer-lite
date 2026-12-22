@@ -18,10 +18,11 @@ export async function exportRequest(
   id: string,
   directory: string,
 ): Promise<number> {
-  const [requests, files, reports] = await db.batch([
+  const [requests, files, reports, notices] = await db.batch([
     sql(`SELECT * FROM requests WHERE id = ?`, id),
     sql(`SELECT * FROM files WHERE request_id = ? ORDER BY arrived_at, id`, id),
     sql(`SELECT * FROM reports WHERE request_id = ? ORDER BY at`, id),
+    sql(`SELECT email, confirmed_at FROM notices WHERE request_id = ?`, id),
   ]);
   if (!requests?.length) throw new Error("export: no such request");
   mkdirSync(directory, { mode: 0o700 });
@@ -60,7 +61,7 @@ export async function exportRequest(
   }
   // Binary values as hexadecimal text.
   const text = JSON.stringify(
-    { requests, files, reports, saved },
+    { requests, files, reports, notices, saved },
     (_key, value: unknown) =>
       value instanceof Uint8Array ? Buffer.from(value).toString("hex") : value,
     2,

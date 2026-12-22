@@ -243,6 +243,12 @@ test("an instance's own plan sets only per-visitor limits, safeguards and what a
     storedBytes: 10,
   });
   assert.equal(own.sharesPerVisitorPerDay, 50);
+  for (const key of [
+    "emailsPerDay",
+    "confirmsPerVisitorPerDay",
+    "confirmsPerAddressPerDay",
+  ] as const)
+    assert.equal(planWith(JSON.stringify({ [key]: 7 }))[key], 7);
   assert.deepEqual(own.share, { ...defaultPlan.share, on: false });
   assert.equal(defaultPlan.share.on, true, "the default plan is not changed");
   assert.equal(own.maxFiles, defaultPlan.maxFiles);
@@ -255,6 +261,7 @@ test("an instance's own plan sets only per-visitor limits, safeguards and what a
     { rates: { ask: "60" } },
     { requestsPerVisitorPerDay: -1 },
     { sharesPerVisitorPerDay: 0 },
+    { emailsPerDay: 0 },
     { share: 0 },
     { holdReported: 1 },
     { holdReported: true, takedownAfterSeconds: 0 },

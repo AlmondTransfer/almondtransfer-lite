@@ -86,6 +86,9 @@ alerts(day, name, level)                                    -- D47; each safegua
 reports(id PK, at, request_id, reason TEXT,                 -- D41; abuse reports
         details, email,                                     -- what the reporter wrote; email optional
         name, message)                                      -- the request's, as the reporter's browser read them
+notices(request_id PK, email, token,                        -- D75; whom to email when files arrive
+        confirmed_at, pending_since, failures INT)
+emails_daily(day PK, sent INT)                              -- D75; emails to owners, a UTC day
 ```
 
 Counts and totals per request are computed from `files`, inside the statement that adds a file, so two
@@ -108,7 +111,8 @@ senders at once cannot both pass a limit.
 ```
 The requester
 POST /api/requests                {recipient, ownerTokenHash, sealedNote, expiresIn, maxBytes, maxFiles,
-                                   downloadsPerFile} -> {requestId, expiresAt}
+                                   downloadsPerFile} -> {requestId, expiresAt, emails}
+POST /api/requests/:id/email      {ownerToken, email} -> {confirmed}   (D75)
 POST /api/requests/:id/list       {ownerToken} -> {expiresAt, closed, files[{fileId, deliveryId, arrivedAt,
                                    expiresAt, bodySize, card, downloads, downloadsLeft}], share}
                                    (only files still kept; downloadsLeft null: no limit)
@@ -136,6 +140,7 @@ POST /api/requests/:id/delete     {manageToken}
 
 Anyone
 POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok}   (D41)
+POST /api/requests/:id/email/answer  {token, on} -> {ok}      (from an email's link; D75)
 ```
 
 - Every limit is checked here, not only in the UI (L7). The requester's choices must be values from
@@ -144,8 +149,8 @@ POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok
 - A refusal is an HTTP status and a short code, `{error: "too-many-files"}`, which the app turns into a
   sentence: `bad-request`, `forbidden`, `not-found`, `expired` (410), `closed`, `too-many-files`,
   `too-large`, `not-uploading`, `upload-incomplete`, `size-mismatch`, `no-downloads-left`,
-  `request-too-large`, `too-many-reports`, `sharing-off`, `nothing-shared`, `storage-unavailable`,
-  `server-error`.
+  `request-too-large`, `too-many-reports`, `sharing-off`, `nothing-shared`, `emails-off`, `bad-email`,
+  `too-many-emails`, `emails-busy`, `email-failed`, `storage-unavailable`, `server-error`.
 - **A share takes changes from its manage token only** (D71): the token its link gives lists and downloads,
   and is refused for the rest, never read in the other's place. A request takes no manage token. A share
   is finished, not closed: finishing needs a file that has arrived.
@@ -218,9 +223,10 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 
 ## The pages
 
-- **One page, eleven screens**, chosen from the address by `packages/web/src/main.ts`: `/` (share) and
+- **One page, twelve screens**, chosen from the address by `packages/web/src/main.ts`: `/` (share) and
   `/ask`, the first page's two tabs (D71); `/r/<id>` (send), `/o/<id>` (inbox), `/s/<id>` (shared files),
-  `/m/<id>` (your shared files, on the browser that shared them); `/how`, `/faq` (questions), `/report`
+  `/m/<id>` (your shared files, on the browser that shared them), `/e/<id>` (turning emails on or off,
+  D75); `/how`, `/faq` (questions), `/report`
   (report abuse), and `/terms` and `/privacy` on an instance that names its operator (D56). TypeScript and plain DOM, no framework (D34). Both servers
   answer these and nothing else unknown (`packages/server/src/pages.ts`): `/ask`, `/how`, `/faq`, `/terms`
   and `/privacy` from their own file when the deploy drew one (D67), and every other page from `app.html`,
@@ -318,6 +324,8 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
   removes the first: the bucket's own rule deletes what is under `files/` after 7 days, and no download URL
   is ever signed for `held/`. A lock lasts 30 days, or 21 days after the day the operator records telling
   the police, or to the day they give. Its rows and reports are kept as long.
+- **It emails owners** whose files have arrived, and deletes the addresses of links that have ended
+  ("Emails when files arrive").
 - Each of the sweep's statements reads through an index, never a whole table, as D1 counts rows read
   (`packages/server/test/sweep.test.ts`).
 - **Bucket lifecycle rules** are the backstop if the job fails: delete objects under `files/` after
@@ -499,8 +507,32 @@ Cost control and the operator's numbers come from three small pieces.
 - **The operator's view** is a small report of the daily totals, run by the operator (a script or an
   endpoint that needs an operator token). No third-party analytics and nothing on the app's pages (L5).
 
+## Emails when files arrive
+
+Optional, per request and per instance (D75; `packages/server/src/notices.ts`, `mail.ts`).
+
+- **Asking**: the links page calls `POST /api/requests/:id/email` with the owner token. The address is
+  stored unconfirmed and a first email sent; if that fails, the address is deleted. A share is refused:
+  everyone with its link has its owner token.
+- **Confirming**: the email's link is `/e/<id>#<token>`, and `/e/<id>#stop.<token>` stops the emails. The
+  page removes the token from the address bar and calls the API only when its button is pressed.
+- **Telling**: the statement that completes a file marks its request as having something to tell, if the
+  address is confirmed. The sweep sends the email once no file has arrived for a minute and none is on its
+  way, or after 30 minutes; it claims the row first, so two runs send one email. An email that fails is
+  tried again every ten minutes, and the address is dropped after six failures in a row.
+- **Limits** (`plan.ts`): 20 first emails a day from one visitor and 5 to one address, counted under the
+  day's HMAC as in D48; 100 emails a day in all, of which first emails use at most half. What is over waits
+  for the next day. The operator is alerted at 80% and at the limit.
+- **Sending**: on Workers, through a second email binding (`MAIL`), which may write to anyone but only from
+  `notify_from` in `<name>.tfvars.json`; the alerts' binding still reaches the operator only. The domain of
+  that address must be set up in Cloudflare's Email Sending. On Node, `MAIL_URL`, `MAIL_KEY` and `MAIL_FROM`
+  name a service that takes a POST of JSON. The links in the emails use the instance's own address from its
+  settings, never the request's `Host`.
+- **Its words** on the questions, How it works and the privacy notice are built in only with `notify_from`;
+  the form itself is shown when the reply to `POST /api/requests` says `emails: true`.
+
 ## Logging
 
 Log request ids, status codes and sizes. **Never log bodies**, because tokens are in them. Never log
-an IP address. The database keeps one only as an HMAC under that day's salt, for the daily cap, and
+an IP address or an email address: a failed email is logged with the service's code only. The database keeps an IP address only as an HMAC under that day's salt, for the daily cap, and
 deletes both once the day is over (D48).

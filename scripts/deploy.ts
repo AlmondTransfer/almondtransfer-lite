@@ -9,7 +9,9 @@
 // a whole number from which the four rate-limiting namespaces are numbered (rate_namespace + 1 to 4),
 // unique in the account so that no other Worker shares their counts; optionally plan, the instance's own
 // per-visitor limits and safeguards (plan.ts, planWith); and optionally alert_from and alert_to, the
-// addresses of the safeguards' alerts: the Worker may then send email to alert_to and nobody else; and
+// addresses of the safeguards' alerts, which the Worker may send to alert_to only; optionally notify_from,
+// the address that emails to people whose files arrived come from (D75): the Worker may then send to
+// anyone, from that address only, and its domain must be set up in Cloudflare's Email Sending; and
 // optionally the bot check (D54): check_hostname, where its page is served, by a second Worker with only
 // that page (<name>-check, deployed first); turnstile_site_key; and turnstile_hostname, the hostname
 // Turnstile's replies name, which is check_hostname unless the instance runs on Cloudflare's test keys
@@ -158,18 +160,22 @@ const operator =
     : operatorFrom(settings["operator"]);
 if (operator && alertTo === undefined)
   throw new Error("deploy: operator needs alert_from and alert_to");
-const alerts =
-  alertFrom === undefined
-    ? {}
-    : {
-        send_email: [
-          { name: "ALERTS", destination_address: text(alertTo, "alert_to") },
-        ],
-      };
+const notifyFrom =
+  settings["notify_from"] === undefined
+    ? undefined
+    : text(settings["notify_from"], "notify_from");
+const sendEmail = [
+  ...(alertFrom === undefined
+    ? []
+    : [{ name: "ALERTS", destination_address: text(alertTo, "alert_to") }]),
+  ...(notifyFrom === undefined
+    ? []
+    : [{ name: "MAIL", allowed_sender_addresses: [notifyFrom] }]),
+];
 
 const config = {
   ...base,
-  ...alerts,
+  ...(sendEmail.length > 0 && { send_email: sendEmail }),
   name,
   account_id: accountId,
   routes: [{ pattern: hostname, custom_domain: true }],
@@ -193,6 +199,10 @@ const config = {
           ALERT_FROM: text(alertFrom, "alert_from"),
           ALERT_TO: text(alertTo, "alert_to"),
         }),
+    ...(notifyFrom !== undefined && {
+      MAIL_FROM: notifyFrom,
+      APP_ORIGIN: `https://${hostname}`,
+    }),
   },
 };
 const secretsFile = values["secrets-file"];
@@ -228,6 +238,7 @@ await buildApp(
   check && `https://${check.hostname}`,
   operator,
   true,
+  notifyFrom !== undefined,
 );
 console.log(`deploy: built the pages for ${output("s3_endpoint")}`);
 // The pages anyone may land on, drawn into their own files, and the instance's own files: robots.txt,
