@@ -58,6 +58,17 @@ export function when(at: number, now = Date.now()): string {
   return `${date} at ${time}`;
 }
 
+/** When a link ends, for someone who may be in another time zone: "Wednesday, December 23 at 10:42 AM EST". */
+export const endsAt = (at: number) =>
+  new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(at);
+
 /** The code of a failure from the client or the API. */
 export const codeOf = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error

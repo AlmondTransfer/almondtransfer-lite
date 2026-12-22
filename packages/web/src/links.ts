@@ -1,6 +1,6 @@
 // The parts of a page that hands over a link (ask.ts, share.ts): its QR code, the device's share sheet,
-// and the password to pass on or keep.
-import { h, icons } from "./dom.ts";
+// an email with the link in it, and the password to pass on or keep.
+import { h, icons, type Child } from "./dom.ts";
 import { button, copy, passwordField } from "./layout.ts";
 import { qrImage } from "./qrimage.ts";
 
@@ -45,6 +45,43 @@ export const shareSheet = (title: string, url: string, shared?: () => void) =>
         "share-btn",
       )
     : null;
+
+/** Opens the person's own mail program with the email written: we send nothing, and never see the link.
+ * In a new tab, so that mail on the web does not take this page's place. Such an email is plain text. */
+export const emailLink = (
+  subject: string,
+  body: readonly (string | false)[],
+  opened?: () => void,
+) =>
+  h(
+    "a",
+    {
+      class: "btn-quiet email-btn",
+      attrs: {
+        href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
+          body
+            .filter((part) => part !== false && part !== "")
+            .join("\n\n")
+            .replace(/\r?\n/g, "\r\n"),
+        )}`,
+        target: "_blank",
+        rel: "noopener noreferrer",
+      },
+      on: { click: () => opened?.() },
+    },
+    "Email the link",
+    icons.mail(),
+  );
+
+/** What to do with a link: buttons, and what the email one does. */
+export const linkActions = (...buttons: Child[]) => [
+  h("div", { class: "card-actions" }, ...buttons),
+  h(
+    "p",
+    { class: "hint" },
+    "Email opens your own mail app, with the message already written.",
+  ),
+];
 
 /** The password chosen, hidden until asked for, and a button that copies it. */
 export function passwordShown(

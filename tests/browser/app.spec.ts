@@ -1112,7 +1112,7 @@ test("the links page says what was chosen, and leads back to the form", async ({
     await page.locator("button.ask").click();
     await expect(page.locator(".side .eyebrow")).toHaveText("Your links");
     await expect(page.locator("h1")).toHaveText(
-      "Ready. Send the first link, keep the second.",
+      "Ready. Save your inbox, then share the link.",
     );
     await expect(page.locator(".side .lede")).toHaveText(
       "Works for 10 minutes · up to 1 file · 10 MB total · 1 download",

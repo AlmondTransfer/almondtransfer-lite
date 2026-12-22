@@ -2,6 +2,7 @@
 // true (THREAT-MODEL.md, "Claims" and "Limits").
 import { defaultPlan } from "@almondtransfer-lite/server/plan";
 import { h, type Child } from "./dom.ts";
+import { emailsOn } from "./emails.ts";
 import { humanCheckOn } from "./human.ts";
 import { page } from "./layout.ts";
 import { securityUrl, selfHostUrl, sourceUrl } from "./product.ts";
@@ -61,6 +62,15 @@ export function faqPage(): void {
       question(
         "Who can open files sent to my inbox?",
         "Only someone with your inbox link, or the browser where you asked. Keep your inbox link private.",
+      ),
+      emailsOn &&
+        question(
+          "Can I get an email when files arrive?",
+          "Yes, if you want one. After you ask for files, enter your email address, then open the link in the email we send you. From then on we write when files arrive. The email leads to your inbox only in the browser where you asked, so save your inbox link too. Every email has a link that stops them.",
+        ),
+      question(
+        "Can I send a link by email?",
+        "Yes. Email the link opens your own mail app, with the message already written. It's sent by you, not by us: the link holds a key that we must never see. Your mail provider can see it, as it can anything you email. When you share files, a password given another way protects against that.",
       ),
       question(
         "Can I add a password?",

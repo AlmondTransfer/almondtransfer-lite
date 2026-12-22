@@ -3,6 +3,7 @@
 // "Claims"); the numbers come from the plan. Change UPDATED with the words.
 import { defaultPlan } from "@almondtransfer-lite/server/plan";
 import { h, type Child } from "./dom.ts";
+import { emailsOn } from "./emails.ts";
 import { humanCheckOn } from "./human.ts";
 import { page } from "./layout.ts";
 import type { Operator } from "./operator.ts";
@@ -144,7 +145,9 @@ export function privacyPage(operator: Operator): void {
       list(
         `About each link to share or ask for files: when it was made and when it ends, its limits, and how many files arrived, their sizes and how often they were downloaded. We keep this until ${rows} after it ends or is deleted.`,
         `Encrypted files: until their time runs out, at most ${longest} after they arrive or are shared, or until you delete them. Files whose upload was never finished: at most a day. They leave our storage within minutes after that.`,
-        "Daily counts of links, files, bytes and downloads, to run the service and stop abuse. They hold no IP address, file name or content.",
+        emailsOn &&
+          "Your email address, if you ask for an email when files arrive. We use it only for those emails. We delete it when you stop them, and at most a day after the link ends. To limit how many of them one address can be sent in a day, we also keep a coded form of it until the day ends.",
+        `Daily counts of links, files, bytes${emailsOn ? ", downloads and emails" : " and downloads"}, to run the service and stop abuse. They hold no IP address, file name or content.`,
         "A coded form of your IP address, to limit how many links one connection makes in a day. It's deleted when the day ends.",
         "Where a serious crime may be involved, such as child sexual abuse, we may keep a link's encrypted files, its details and the reports about it past the times given here, for the police, and only for as long as that takes.",
         `Abuse reports: what the reporter wrote, their email if they gave one, which link, and its name and message as their browser read them. We keep them ${String(plan.keepReportsDays)} days. A copy is emailed to us, and we keep it as long as we need to deal with the abuse.`,
@@ -181,6 +184,12 @@ export function privacyPage(operator: Operator): void {
               "its Turnstile privacy addendum",
             ),
             ". It can't see your files, links or keys.",
+          ),
+        emailsOn &&
+          h(
+            "li",
+            {},
+            "Cloudflare also sends the emails about files that arrived, if you ask for them. It keeps a record of each, with your address, for about a month. If an address refuses our emails or marks them as spam, Cloudflare keeps it, so that we don't write to it again.",
           ),
         h("li", {}, "Abuse reports are emailed to our inbox."),
         h(

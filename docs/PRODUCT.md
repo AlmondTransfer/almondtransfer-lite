@@ -18,7 +18,8 @@ clinic collecting forms. **Neither side should need to know what encryption is.*
 - **Share, never Send, for files that go out with a link**: nothing is sent to anyone (D71). "Send" is for
   the person who answers a request.
 - **No algorithm picker.** Everyone gets the same strong setting.
-- **No setup**: no account, no install, no email.
+- **No setup**: no account, no install, and no email address unless someone wants to be told when files
+  arrive.
 - **The browser remembers what was asked for and shared** on that device, so coming back just works. The
   inbox link (the private link) opens an inbox anywhere else; shared files are deleted early only from the
   browser that shared them.
@@ -44,8 +45,8 @@ the right; on a phone the green part sits above the action.
 
 ### 1. Ask for files (the requester)
 
-- One button: **Create my links**, and under it: *You'll get a link to send, and a private link to your
-  inbox.* Above it, always shown, **Options**:
+- One button: **Create my links**, and under it: *You'll get a private link to your inbox, and a link
+  to send.* Above it, always shown, **Options**:
   - a name ("Q4 receipts") and a short message, both optional;
   - **Link works for**: 10 minutes, 1 hour, 1 day or 3 days (default 1 day). Files are kept for the same
     time after they arrive;
@@ -59,17 +60,23 @@ the right; on a phone the green part sits above the action.
 
   The defaults (D64) are enough for most requests, and keep less for less long. Fixed choices, not
   free entry: fewer mistakes, and the server checks each value against the same list (L7).
-- Then **"Ready. Send the first link, keep the second."**, with what was chosen in one line ("Works for
-  1 day · up to 25 files · 1 GB total · 3 downloads", and "password on" with one), both links shown in
+- Then **"Ready. Save your inbox, then share the link."** (D76), with what was chosen in one line ("Works
+  for 1 day · up to 25 files · 1 GB total · 3 downloads", and "password on" with one), both links shown in
   full in two boxes that look different, and **Ask for more files**, back to the form:
-  1. **Link to share**, with **Copy link to share**, **Share** where the device has a share sheet, and
-     **QR code**, which shows the link as a QR code to scan with a phone (D42): "They can send files,
-     but they can't open anything." Share and the QR code never offer the inbox link.
-  2. **Your inbox link**, marked "Keep private". First, in red: *Save this link now. If you lose it and
+  1. **Your inbox link**, marked "Keep private". First, in red: *Save this link now. If you lose it and
      this browser forgets, nobody can open your files, not even us.* Then *it opens your files on any
      device. Don't share it.*, **Copy inbox link**, and **Open your inbox**, in a new tab so the links
      stay on screen. With a password, the warning names both, and the password is shown hidden, with
-     an eye to show it and **Copy password**.
+     an eye to show it and **Copy password**. Under them, on an instance that sends email, **Get an email
+     when files arrive** (optional; D75): an address, and **Email me**. It says that the email opens the
+     inbox in this browser only, so other devices still need the link. The first email asks to confirm the
+     address; its link opens a page with one button, **Yes, email me**. Every later one has a link to
+     **Stop these emails**.
+  2. **Link to share**, with **Copy link to share**, **Email the link**, **Share** where the device has a
+     share sheet, and **QR code**, which shows the link as a QR code to scan with a phone (D42): "They can
+     send files, but they can't open anything." **Email the link** opens the person's own mail program with
+     the message written: the link, how to use it, when it ends, and the request's name and message. None
+     of these offers the inbox link.
 
 ### 2. Send files (anyone with the request link)
 
@@ -110,8 +117,9 @@ the right; on a phone the green part sits above the action.
   delete the files.* The upload shows what sending shows. Stopped, nothing is shared yet: **Encrypt and
   share the rest** goes on, and **Start over** deletes what was uploaded.
 - Then **"Ready. Copy the link and share it."**, with what was chosen in one line. **Your link**, in full,
-  with, first, in red: *Anyone with this link can open the files.* **Copy link**, **Share** and **QR code**.
-  With a password, the warning names both, and the password is shown hidden, with **Copy password**. The
+  with, first, in red: *Anyone with this link can open the files.* **Copy link**, **Email the link** (as
+  on screen 1; it says that a password is needed, never which), **Share** and **QR code**. With a password,
+  the warning names both, and the password is shown hidden, with **Copy password**. The
   page asks before it is left until these are copied. Under it, **See or delete your files**; a window that
   keeps nothing says instead that nobody can delete the files early.
 
@@ -132,7 +140,7 @@ the right; on a phone the green part sits above the action.
 
 - **Frequently asked questions** (`/faq`, linked by that name from every page): short answers in plain
   words: whether to share or ask, who can open shared files and delete them, what post-quantum and
-  end-to-end mean, who can open the files, the password, what we can see, how long files are kept, the limits, a lost inbox link, trusting received files, whether it is
+  end-to-end mean, who can open the files, the password, what we can see, how long files are kept, the limits, a lost inbox link, emails when files arrive, sending a link by email, trusting received files, whether it is
   free and open source, and that no outside firm has checked it yet (D51), with links to the code and to
   its security policy.
 - **Report abuse** (`/report`), in every page's footer, **Report this request** on every send page, and
@@ -193,7 +201,8 @@ sending's time left. **One clock for a share**: it starts when the last file has
 **Says plainly on "How it works":** the server sees file sizes, counts, timing and IP addresses; it counts
 requests, files, bytes and downloads per day to run the service and stop abuse, and those counts hold no IP
 address, file name or content; to limit how many requests one connection makes in a day, it keeps a
-coded form of the IP address until the day ends, then deletes it; a copy of each abuse report goes to the
+coded form of the IP address until the day ends, then deletes it; if someone asks for an email when files
+arrive, it sees their address, and keeps it until a day after the link ends at the latest (D75); a copy of each abuse report goes to the
 people who run the site, who keep it as long as they need to deal with the abuse; a link may be taken
 down, and files may be kept longer for the police; anyone with the request link can send files; the
 requester cannot verify who sent them; anyone with a share link can open its files; a compromised website
@@ -203,7 +212,7 @@ could serve altered code (`THREAT-MODEL.md`).
 
 - Accounts and teams.
 - Previews. Virus scanning, which is impossible on end-to-end encrypted
-  files. Mobile apps. Email notifications.
+  files. Mobile apps.
 
 ## Footer
 

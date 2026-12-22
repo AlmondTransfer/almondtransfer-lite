@@ -51,6 +51,10 @@ browsers ask only after the person has clicked or typed on the page, in their ow
 checked on a real phone**: iPhone Safari is not known to ask when a tab is closed, so there the page's
 own "Keep this page open" line is what warns.
 
+**Email the link** (D76) is a `mailto:` link that opens in a new tab. In Playwright 1.66 the page stays, and
+asks nothing (`tests/browser/emails.spec.ts`); no mail program is there to open. **Not yet checked on real
+devices**: that Safari and phones open their mail program and leave no empty tab behind.
+
 Rules:
 
 - **Feature-detect, never sniff the user agent.**

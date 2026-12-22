@@ -2,6 +2,7 @@
 // code makes true (THREAT-MODEL.md, "Claims" and "Limits").
 import { defaultPlan } from "@almondtransfer-lite/server/plan";
 import { h } from "./dom.ts";
+import { emailsOn } from "./emails.ts";
 import { humanCheckOn } from "./human.ts";
 import { page } from "./layout.ts";
 import { size, timeLeft } from "./words.ts";
@@ -64,6 +65,8 @@ export function howPage(): void {
         "File sizes, how many files there are, when they were sent and downloaded, and IP addresses.",
         "We count links made, files, bytes and downloads each day, to run the service and stop abuse. Those counts hold no IP address, file name or content.",
         "To limit how many links one connection makes in a day, we keep a coded form of its IP address until the day ends, then delete it.",
+        emailsOn &&
+          "If you ask for an email when files arrive, we see your address, and keep it until a day after your link ends at the latest. The email says how many files came, never their names, and it can't hold the link that opens them, because we don't have it.",
         "If someone reports a link, we see what they wrote, and the name and message that came with the link, which their browser reads from it.",
         humanCheckOn &&
           "When you share files, ask for them, send them or report a link, a check from Cloudflare, in a separate frame, makes sure you're a person. Cloudflare sees your IP address and details of your browser. The check can't see your files, your links or your keys.",

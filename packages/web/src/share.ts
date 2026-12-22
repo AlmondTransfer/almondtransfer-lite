@@ -25,7 +25,13 @@ import {
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, copy, page, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
-import { passwordShown, qrCode, shareSheet } from "./links.ts";
+import {
+  emailLink,
+  linkActions,
+  passwordShown,
+  qrCode,
+  shareSheet,
+} from "./links.ts";
 import { passwordSection } from "./password.ts";
 import type { Item, Picked } from "./picked.ts";
 import { encodeSecret, shares } from "./store.ts";
@@ -37,7 +43,7 @@ import {
   stoppedPage,
   uploadAll,
 } from "./upload.ts";
-import { codeOf, plural, problem, size, timeLeft } from "./words.ts";
+import { codeOf, endsAt, plural, problem, size, timeLeft } from "./words.ts";
 
 const plan = defaultPlan.share;
 
@@ -286,6 +292,22 @@ function readyPage(
     icons.copy(),
   );
   const qr = qrCode(link, "your link", linkTaken);
+  const email = emailLink(
+    terms.name ? `Files for you: ${terms.name}` : "Files for you",
+    [
+      "Hello,",
+      `I'm sharing ${files.length === 1 ? "a file" : plural(files.length, "file")} with you. Open this link to download ${files.length === 1 ? "it" : "them"}:`,
+      link,
+      terms.message,
+      password !== undefined &&
+        "You'll also need a password. I'll give it to you separately.",
+      `The link works until ${endsAt(expiresAt)}. There is no account to make and nothing to install.`,
+      password === undefined
+        ? "Anyone with the link can open the files, so please don't pass it on."
+        : "Please don't pass the link on.",
+    ],
+    linkTaken,
+  );
   const passwordParts =
     password === undefined
       ? undefined
@@ -351,10 +373,9 @@ function readyPage(
               ),
         ),
         text,
-        h(
-          "div",
-          { class: "card-actions" },
+        ...linkActions(
           copyButton,
+          email,
           shareSheet(terms.name || "Files for you", link, linkTaken),
           qr.toggle,
         ),
