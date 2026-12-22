@@ -13,6 +13,8 @@ clinic collecting forms. **Neither side should need to know what encryption is.*
 ## Simplicity rules
 
 - **One main button per screen.** Everything else is secondary and visually quieter.
+- **People don't read** (operator, 2026-12-22). The fewest words that are true, one short sentence where a
+  paragraph is tempting, and no small print under a field. The detail is on How it works and in the questions.
 - **Plain words**: "Share files", "Ask for files", "Send files", "Download". Never "key pair", "KEM",
   "fragment" or "ciphertext" on the main screens.
 - **Share, never Send, for files that go out with a link**: nothing is sent to anyone (D71). "Send" is for
@@ -63,20 +65,20 @@ the right; on a phone the green part sits above the action.
 - Then **"Ready. Save your inbox, then share the link."** (D76), with what was chosen in one line ("Works
   for 1 day · up to 25 files · 1 GB total · 3 downloads", and "password on" with one), both links shown in
   full in two boxes that look different, and **Ask for more files**, back to the form:
-  1. **Your inbox link**, marked "Keep private". First, in red: *Save this link now. If you lose it and
-     this browser forgets, nobody can open your files, not even us.* Then *it opens your files on any
-     device. Don't share it.*, **Copy inbox link**, and **Open your inbox**, in a new tab so the links
-     stay on screen. With a password, the warning names both, and the password is shown hidden, with
+  1. **Your inbox link**, marked "Keep private". First, in red: *Save this link now.
+     Don't share it. If you lose it, we can't get it back.* Then **Copy inbox link**, **Email it to myself** (D77), which writes it into an
+     email in the person's own mail program, and **Open your inbox**, in a new tab so the links stay on
+     screen. With a password, the warning names both, and the password is shown hidden, with
      an eye to show it and **Copy password**. Under them, on an instance that sends email, **Get an email
-     when files arrive** (optional; D75): an address, and **Email me**. It says that the email opens the
-     inbox in this browser only, so other devices still need the link. The first email asks to confirm the
-     address; its link opens a page with one button, **Yes, email me**. Every later one has a link to
+     when files arrive** (optional; D75): an address, and **Validate email**. It says that this
+     only tells them when someone sends a file, and that they still have to save the inbox link, or email it
+     to themselves. Nothing else is sent until the address is validated. The first email asks for that; its link opens a page with one button, **Yes, email me**. Every later one has a link to
      **Stop these emails**.
   2. **Link to share**, with **Copy link to share**, **Email the link**, **Share** where the device has a
-     share sheet, and **QR code**, which shows the link as a QR code to scan with a phone (D42): "They can
-     send files, but they can't open anything." **Email the link** opens the person's own mail program with
-     the message written: the link, how to use it, when it ends, and the request's name and message. None
-     of these offers the inbox link.
+     share sheet, and **QR code**, which shows the link as a QR code to scan with a phone (D42): "People
+     use it to send you files. They can't open anything." **Email the link** opens the person's own mail program with
+     the message written: the link, when it ends, and the request's name and message. None
+     of these buttons offers the inbox link.
 
 ### 2. Send files (anyone with the request link)
 

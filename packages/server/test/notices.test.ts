@@ -142,7 +142,7 @@ test("an owner is told once the link in the first email was opened, and not befo
   });
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.to, ADA);
-  assert.equal(sent[0].subject, "Confirm your email for lite.example");
+  assert.equal(sent[0].subject, "Validate your email for lite.example");
   const token = tokenIn(sent[0]);
 
   await sendFile(server, id, requester, randomBytes(100));

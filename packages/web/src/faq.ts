@@ -66,11 +66,11 @@ export function faqPage(): void {
       emailsOn &&
         question(
           "Can I get an email when files arrive?",
-          "Yes, if you want one. After you ask for files, enter your email address, then open the link in the email we send you. From then on we write when files arrive. The email leads to your inbox only in the browser where you asked, so save your inbox link too. Every email has a link that stops them.",
+          "Yes, if you want one. After you ask for files, enter your email address, then open the link in the email we send you. From then on we write when files arrive. Our email can't include your inbox link, because we never see it: its button opens your inbox in the browser where you asked. For any other device, press Email it to myself when you get your links, and your own mail app sends the link to you. Every email from us has a link that stops them.",
         ),
       question(
         "Can I send a link by email?",
-        "Yes. Email the link opens your own mail app, with the message already written. It's sent by you, not by us: the link holds a key that we must never see. Your mail provider can see it, as it can anything you email. When you share files, a password given another way protects against that.",
+        "Yes. Email the link opens your own mail app, with the message already written. It's sent by you, not by us: the link holds a key that we must never see. Mail providers can see what you email, so whoever can read that mail could open files you share, or your inbox if you emailed its link to yourself. A password that isn't in the email protects against that.",
       ),
       question(
         "Can I add a password?",
@@ -94,7 +94,7 @@ export function faqPage(): void {
       ),
       question(
         "I lost my inbox link. What now?",
-        "On the browser where you asked, open this site: your inbox is listed on the first page. Anywhere else, nobody can open the files, not even us. They are deleted when their time runs out.",
+        "On the browser where you asked, open this site: your inbox is listed on the first page. If you emailed the link to yourself, search your mail for \u201cMy inbox link\u201d. Without either, nobody can open the files, not even us. They are deleted when their time runs out.",
       ),
       question(
         "Can I trust the files I receive?",

@@ -27,7 +27,7 @@ import { button, copy, page, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
 import {
   emailLink,
-  linkActions,
+  mailto,
   passwordShown,
   qrCode,
   shareSheet,
@@ -293,19 +293,17 @@ function readyPage(
   );
   const qr = qrCode(link, "your link", linkTaken);
   const email = emailLink(
-    terms.name ? `Files for you: ${terms.name}` : "Files for you",
-    [
+    "Email the link",
+    "quiet",
+    mailto("", terms.name ? `Files for you: ${terms.name}` : "Files for you", [
       "Hello,",
-      `I'm sharing ${files.length === 1 ? "a file" : plural(files.length, "file")} with you. Open this link to download ${files.length === 1 ? "it" : "them"}:`,
+      `I'm sharing ${files.length === 1 ? "a file" : plural(files.length, "file")} with you:`,
       link,
       terms.message,
       password !== undefined &&
         "You'll also need a password. I'll give it to you separately.",
-      `The link works until ${endsAt(expiresAt)}. There is no account to make and nothing to install.`,
-      password === undefined
-        ? "Anyone with the link can open the files, so please don't pass it on."
-        : "Please don't pass the link on.",
-    ],
+      `The link works until ${endsAt(expiresAt)}. Please don't pass it on.`,
+    ]),
     linkTaken,
   );
   const passwordParts =
@@ -373,7 +371,9 @@ function readyPage(
               ),
         ),
         text,
-        ...linkActions(
+        h(
+          "div",
+          { class: "card-actions" },
           copyButton,
           email,
           shareSheet(terms.name || "Files for you", link, linkTaken),

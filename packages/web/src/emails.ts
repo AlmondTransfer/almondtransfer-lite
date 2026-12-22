@@ -17,20 +17,18 @@ export const emailsOn = typeof EMAILS === "string" && EMAILS === "1";
 
 const WORDS = {
   on: {
-    title: "Get an email when files arrive?",
-    about:
-      "We'll write to this address when files arrive in your inbox, until its link ends.",
+    title: "Almost done",
+    about: "Press the button, and we'll email you when files arrive.",
     press: "Yes, email me",
     done: "Emails are on",
-    said: "We'll email you when files arrive. Every email has a link that stops them.",
+    said: "We'll email you when files arrive.",
   },
   off: {
     title: "Stop these emails?",
-    about:
-      "We'll delete your address and write no more about this inbox. Files can still arrive in it.",
+    about: "We'll also delete your address.",
     press: "Stop these emails",
     done: "Emails are off",
-    said: "We deleted your address. Files can still arrive in your inbox.",
+    said: "We deleted your address.",
   },
 } as const;
 

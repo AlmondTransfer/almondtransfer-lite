@@ -24,7 +24,7 @@ import { button, copy, page, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
 import {
   emailLink,
-  linkActions,
+  mailto,
   passwordShown,
   qrCode,
   shareSheet,
@@ -196,12 +196,12 @@ export function askForm(api: Api): HTMLFormElement {
   return form;
 }
 
-/** An email when files arrive (D75): the address, and a button that sends it a first email to confirm it. */
+/** An email when files arrive (D75): the address, and a button that sends it a first email to validate it. */
 function emailSignUp(
   api: Api,
   { requestId, root }: CreatedRequest,
-  kept: boolean,
   asked: () => void,
+  typed: (address: string) => void,
 ): HTMLElement {
   const input = h("input", {
     class: "input",
@@ -213,9 +213,14 @@ function emailSignUp(
       placeholder: "you@example.com",
       required: "",
     },
+    on: {
+      input: () => {
+        typed(input.validity.valid ? input.value.trim() : "");
+      },
+    },
   });
   const said = h("p", { class: "card-said", attrs: { role: "status" } });
-  const submit = button("Email me", "lime", () => {
+  const submit = button("Validate email", "lime", () => {
     form.requestSubmit();
   });
   submit.type = "submit";
@@ -235,7 +240,7 @@ function emailSignUp(
               (confirmed) => {
                 said.textContent = confirmed
                   ? `Emails to ${email} are on already.`
-                  : `Now check your email. We wrote to ${email}: open the link in it to turn these emails on.`;
+                  : `Now check your email, and open the link we sent to ${email}.`;
                 asked();
               },
               (error: unknown) => {
@@ -257,9 +262,7 @@ function emailSignUp(
     h(
       "p",
       { class: "card-text" },
-      kept
-        ? "The email opens your inbox in this browser only. For any other device, save the link too."
-        : "This window doesn't remember your inbox, so you'll also need the link above to open it.",
+      "This only tells you when someone sends a file. You still have to save your inbox link, or email it to yourself.",
     ),
     h(
       "div",
@@ -273,11 +276,6 @@ function emailSignUp(
       submit,
     ),
     said,
-    h(
-      "p",
-      { class: "hint" },
-      "Used only for this, and deleted after your link ends.",
-    ),
   );
   return form;
 }
@@ -310,7 +308,7 @@ function readyPage(
   if (!created.emails) created.root.fill(0); // else it signs the owner up for them, while the page is open
   // Asks before the page is left until the inbox link, and the password if there is one, are copied:
   // the password is never shown again, and the link only where this browser remembers the inbox (D62).
-  // There, asking for the emails is enough in place of the link: they lead back to this browser.
+  // There, asking for the emails, or emailing the link to oneself, is enough in place of copying it.
   const release = holdPage();
   const unsaved = new Set(
     password === undefined ? ["link"] : ["link", "password"],
@@ -319,6 +317,11 @@ function readyPage(
     unsaved.delete(what);
     if (unsaved.size === 0) release();
   };
+  const keptElsewhere = () => {
+    if (kept) saved("link");
+  };
+  const titled = (subject: string) =>
+    choice.name ? `${subject}: ${choice.name}` : subject;
 
   const inboxText = h(
     "p",
@@ -356,19 +359,33 @@ function readyPage(
   const qr = qrCode(shareLink, "the link to share");
   const sheet = shareSheet(choice.name || "Send me files", shareLink);
   const email = emailLink(
-    choice.name
-      ? `Please send me your files: ${choice.name}`
-      : "Please send me your files",
-    [
+    "Email the link",
+    "quiet",
+    mailto("", titled("Please send me your files"), [
       "Hello,",
       "Please use this link to send me your files:",
       shareLink,
       choice.message,
-      "Open the link, choose your files, and press \u201cEncrypt and send\u201d. There is no account to make and nothing to install.",
-      "Your files are encrypted before they leave your device, and only I can open them.",
-      `The link works until ${endsAt(created.expiresAt)}, for up to ${plural(choice.maxFiles, "file")} and ${size(choice.maxBytes)} in all.`,
-      "Thank you",
-    ],
+      "No account needed. Only I can open them.",
+      `The link works until ${endsAt(created.expiresAt)}.`,
+    ]),
+  );
+  // The inbox link, from the owner to themselves: the one way it can be in their mail, as we never have it
+  // (L2, D77). With their address, once they have typed it below.
+  const toMyself = (address: string) =>
+    mailto(address, titled("My inbox link"), [
+      "This link opens your inbox on any device:",
+      inboxLink,
+      password === undefined
+        ? "Keep it private."
+        : "Keep it private. It also needs your password, which is not in this email.",
+      `Files can arrive until ${endsAt(created.expiresAt)}. Each one is deleted ${timeLeft(choice.expiresIn * 1000)} after it arrives.`,
+    ]);
+  const emailMyself = emailLink(
+    "Email it to myself",
+    "lime",
+    toMyself(""),
+    keptElsewhere,
   );
 
   const summary = [
@@ -404,11 +421,7 @@ function readyPage(
       h(
         "ol",
         { class: "steps" },
-        step(
-          "Keep the first link to yourself.",
-          "It is your inbox: only it opens the files.",
-          true,
-        ),
+        step("Save the first link.", "It opens your inbox.", true),
         step("Share the second link.", "People use it to send you files."),
       ),
     ],
@@ -440,15 +453,8 @@ function readyPage(
                 ? "Save this link and your password now."
                 : "Save this link now.",
             ),
-            ` If you lose ${passwordParts ? "either" : "it"} and this browser forgets, nobody can open your files, not even us.`,
+            ` Don't share ${passwordParts ? "them" : "it"}. If you lose ${passwordParts ? "either" : "it"}, we can't get it back.`,
           ),
-        ),
-        h(
-          "p",
-          { class: "card-text" },
-          `It opens your files on any device${passwordParts ? ", with your password" : ""}. `,
-          h("b", {}, `Don't share ${passwordParts ? "them" : "it"}.`),
-          ` A password manager is a good place for ${passwordParts ? "both" : "it"}. On this browser, your inbox also opens by itself.`,
         ),
         inboxText,
         passwordParts?.field,
@@ -456,6 +462,7 @@ function readyPage(
           "div",
           { class: "card-actions" },
           inboxButton,
+          emailMyself,
           passwordParts?.copyButton,
           h(
             "a",
@@ -473,8 +480,8 @@ function readyPage(
           ),
         ),
         created.emails &&
-          emailSignUp(api, created, kept, () => {
-            if (kept) saved("link");
+          emailSignUp(api, created, keptElsewhere, (address) => {
+            emailMyself.href = toMyself(address);
           }),
       ),
       h(
@@ -493,10 +500,17 @@ function readyPage(
         h(
           "p",
           { class: "card-text" },
-          "Send it to the people who have your files. With it they can send files, but they can't open anything.",
+          "People use it to send you files. They can't open anything.",
         ),
         shareText,
-        ...linkActions(shareButton, email, sheet, qr.toggle),
+        h(
+          "div",
+          { class: "card-actions" },
+          shareButton,
+          email,
+          sheet,
+          qr.toggle,
+        ),
         qr.box,
       ),
       // A new page, so it asks first while the inbox link is not yet copied (D62).

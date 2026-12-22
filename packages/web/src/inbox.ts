@@ -77,7 +77,7 @@ export async function inboxPage(
   if (!inbox) {
     notice(
       "This inbox isn't saved in this browser",
-      "Open it with your inbox link.",
+      "Open it with your inbox link. If you emailed the link to yourself, search your mail for \u201cMy inbox link\u201d.",
     );
     return;
   }

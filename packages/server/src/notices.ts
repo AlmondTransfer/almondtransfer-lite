@@ -94,18 +94,16 @@ export function confirmEmail(
   const where = new URL(origin).hostname;
   return letter(
     to,
-    `Confirm your email for ${where}`,
+    `Validate your email for ${where}`,
     {
       title: "Get an email when files arrive?",
       before: [
-        `Someone, we hope you, asked us to write to this address when files arrive in an inbox on ${where}.`,
+        `Press the button to get an email when files arrive in your inbox on ${where}.`,
       ],
-      button: "Confirm my email",
+      button: "Validate my email",
       link: answerLink(origin, id, token, "on"),
     },
-    [
-      "If it wasn't you, do nothing. You won't hear about any files, and we delete your address when the link ends.",
-    ],
+    ["Not you? Do nothing: you won't hear about any files."],
   );
 }
 
@@ -117,7 +115,6 @@ export function arrivedEmail(
   files: number,
   firstDeleted: number,
 ): Message {
-  const where = new URL(origin).hostname;
   const many = files === 1 ? "A file" : `${String(files)} files`;
   const time = new Date(firstDeleted)
     .toISOString()
@@ -130,15 +127,15 @@ export function arrivedEmail(
       title: `${many} arrived in your inbox`,
       before: [
         files === 1
-          ? `Someone sent you a file on ${where}. It is deleted on ${time} (UTC), so download it before then.`
-          : `Someone sent you files on ${where}. The first of them is deleted on ${time} (UTC), so download them before then.`,
+          ? `Download it before ${time} (UTC). Then it is deleted.`
+          : `Download them before ${time} (UTC). Then the first is deleted.`,
       ],
       button: "Open your inbox",
       link: `${origin}/o/${id}`,
     },
     [
-      "This opens in the browser where you made your links. Anywhere else, open the inbox link you saved. We can't put it in this email, because it never reaches us.",
-      "Open only files you expect, from people you trust.",
+      "On another device, use the inbox link you saved or emailed to yourself.",
+      "Open only files you expect.",
     ],
     answerLink(origin, id, token, "stop"),
   );

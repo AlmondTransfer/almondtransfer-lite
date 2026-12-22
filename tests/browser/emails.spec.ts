@@ -7,7 +7,9 @@
 // share's link not counted as taking it; the password told in the email; asking for emails not enough to
 // leave, and enough where the browser keeps nothing; emails turned on by opening the link alone; the stop
 // link turning them on; a second stop saying nothing; the form shown where no email is sent; and the words
-// about it on every instance, or on none.
+// about it on every instance, or on none. For the inbox link emailed to oneself: the link to share in it; the
+// address not escaped, or taken half typed; the inbox link sent to the server; the password told; no word on
+// where to look for it; enough to leave where the browser keeps nothing, and never enough.
 import { expect, test, type Page } from "@playwright/test";
 import { asksToLeave, recordAll } from "./app.ts";
 
@@ -37,17 +39,18 @@ async function ask(page: Page, name = "", message = "") {
   return { share, inbox };
 }
 
-/** The email that Email the link writes. */
-async function written(page: Page) {
-  const link = page.getByRole("link", { name: "Email the link" });
+/** The email a button writes: Email the link's, unless it is named. */
+async function written(page: Page, name = "Email the link") {
+  const link = page.getByRole("link", { name });
   const href = (await link.getAttribute("href")) ?? "";
   // Every character that would end or change a field of the address is escaped in both.
-  const [, subject, body] =
-    /^mailto:\?subject=([^?&#=]+)&body=([^?&#=]+)$/.exec(href) ?? [];
+  const [, to, subject, body] =
+    /^mailto:([^?&#=]*)\?subject=([^?&#=]+)&body=([^?&#=]+)$/.exec(href) ?? [];
   if (subject === undefined || body === undefined)
     throw new Error(`not an email: ${href}`);
   return {
     link,
+    to,
     subject: decodeURIComponent(subject),
     body: decodeURIComponent(body),
   };
@@ -55,7 +58,7 @@ async function written(page: Page) {
 
 const signUp = async (page: Page, email: string) => {
   await page.getByLabel("Your email address").fill(email);
-  await page.getByRole("button", { name: "Email me" }).click();
+  await page.getByRole("button", { name: "Validate email" }).click();
 };
 
 test("a request's links: the inbox to save comes first, then the link to share", async ({
@@ -75,7 +78,7 @@ test("a request's links: the inbox to save comes first, then the link to share",
   await expect(cards.nth(1).locator(".tag")).toHaveText("2 · Share");
   await expect(cards.nth(1).locator(".linktext")).toHaveText(share);
   await expect(page.locator(".steps li")).toHaveText([
-    /^Keep the first link to yourself\./,
+    /^Save the first link\./,
     /^Share the second link\./,
   ]);
 });
@@ -90,12 +93,13 @@ test("Email the link writes the link to share into an email, never the inbox lin
     "Q4 & Q5 #receipts?",
     "First line.\nSecond = 100%",
   );
-  const { link, subject, body } = await written(page);
+  const { link, to, subject, body } = await written(page);
+  expect(to).toBe("");
   expect(subject).toBe("Please send me your files: Q4 & Q5 #receipts?");
   expect(body.split("\r\n")).toContain(share); // on a line of its own, so mail programs link all of it
   expect(body).toContain("First line.\r\nSecond = 100%");
   expect(body).not.toMatch(/[^\r]\n/);
-  expect(body).toMatch(/works until .+, for up to 25 files and 1 GB in all\./);
+  expect(body).toMatch(/works until .+\d/);
   expect(body).not.toContain(new URL(inbox).hash.slice(1));
 
   // It opens away from this page, which stays, and still asks for the inbox link to be saved.
@@ -141,8 +145,8 @@ test("Email the link on shared files: the link is taken, and a password is named
   const open = await written(page);
   expect(open.subject).toBe("Files for you: Lease papers");
   expect(open.body.split("\r\n")).toContain(link);
-  expect(open.body).toContain("I'm sharing a file with you.");
-  expect(open.body).toContain("Anyone with the link can open the files");
+  expect(open.body).toContain("I'm sharing a file with you:");
+  expect(open.body).toContain("Please don't pass it on.");
   expect(open.body).not.toMatch(/passport|password/);
   expect(await asksToLeave(page)).toBe(true);
   await open.link.click();
@@ -158,6 +162,63 @@ test("Email the link on shared files: the link is taken, and a password is named
   expect(await asksToLeave(page)).toBe(true); // the password is still to be saved
 });
 
+test("Email it to myself writes the inbox link to its owner, through their own mail program only", async ({
+  page,
+  context,
+}) => {
+  const seen = recordAll(context);
+  const { inbox, share } = await ask(page, "Q4 receipts");
+  const secret = new URL(inbox).hash.slice(1);
+  const mine = await written(page, "Email it to myself");
+  expect(mine.to).toBe("");
+  expect(mine.subject).toBe("My inbox link: Q4 receipts");
+  expect(mine.body.split("\r\n")).toContain(inbox);
+  expect(mine.body).toContain("Keep it private.");
+  expect(mine.body).not.toContain(new URL(share).hash.slice(1));
+  // With the address typed for the other emails, once it is one.
+  const box = page.getByLabel("Your email address");
+  await box.fill("ada+a&b@");
+  expect((await written(page, "Email it to myself")).to).toBe("");
+  await box.fill("ada+a&b@example.com");
+  expect((await written(page, "Email it to myself")).to).toBe(
+    "ada%2Ba%26b@example.com",
+  );
+  await page.evaluate(() => {
+    document.addEventListener("click", (event) => {
+      event.preventDefault();
+    });
+  });
+  expect(await asksToLeave(page)).toBe(true);
+  await mine.link.click();
+  expect(await asksToLeave(page)).toBe(false);
+  expect(seen.length).toBeGreaterThan(0); // positive control: calls are recorded
+  expect(seen.join("\n")).not.toContain(secret);
+
+  // On a browser that never saw it, the email from us leads here, which says where to look.
+  const elsewhere = await context.browser()?.newPage();
+  if (!elsewhere) throw new Error("no browser");
+  await elsewhere.goto(PLAIN + new URL(inbox).pathname);
+  await expect(elsewhere.locator("main")).toContainText(
+    "search your mail for \u201cMy inbox link\u201d",
+  );
+  await elsewhere.goto("about:blank");
+  await elsewhere.goto(inbox);
+  await expect(elsewhere.locator("h1")).toHaveText("Q4 receipts");
+  await elsewhere.close();
+
+  // With a password, the email says so, and never which.
+  await page.goto("/ask");
+  await page.locator("#password-on").check();
+  await page.locator("button.ask").click();
+  const locked = await written(page, "Email it to myself");
+  const password = await page.locator("#inbox-password").inputValue();
+  expect(password.length).toBeGreaterThan(11);
+  expect(locked.body).toContain(
+    "It also needs your password, which is not in this email.",
+  );
+  expect(locked.body).not.toContain(password);
+});
+
 test("an owner asks for emails, turns them on from the first one, and stops them", async ({
   page,
   context,
@@ -168,6 +229,9 @@ test("an owner asks for emails, turns them on from the first one, and stops them
   const id = new URL(inbox).pathname.slice(3);
   const said = page.locator(".notify [role=status]");
 
+  await expect(page.locator(".notify")).toContainText(
+    "This only tells you when someone sends a file. You still have to save your inbox link, or email it to yourself.",
+  );
   await signUp(page, "ada@example");
   await expect(said).toHaveText(
     "That doesn't look like an email address. Check it and try again.",
@@ -177,7 +241,9 @@ test("an owner asks for emails, turns them on from the first one, and stops them
   const to = address(browserName);
   expect(await mailTo(to)).toEqual([]);
   await signUp(page, to);
-  await expect(said).toContainText(`We wrote to ${to}`);
+  await expect(said).toHaveText(
+    `Now check your email, and open the link we sent to ${to}.`,
+  );
   // The emails lead back to this browser, which remembers the inbox: it no longer asks.
   expect(await asksToLeave(page)).toBe(false);
   const [mail, ...others] = await mailTo(to);
@@ -199,9 +265,7 @@ test("an owner asks for emails, turns them on from the first one, and stops them
     if (request.url().includes("/api/")) calls.push(request.url());
   });
   await opened.goto(link);
-  await expect(opened.locator("h1")).toHaveText(
-    "Get an email when files arrive?",
-  );
+  await expect(opened.locator("h1")).toHaveText("Almost done");
   expect(opened.url()).toBe(address_); // the token is gone from the address bar
   expect(calls).toEqual([]);
   await opened.getByRole("button", { name: "Yes, email me" }).click();
@@ -224,7 +288,7 @@ test("an owner asks for emails, turns them on from the first one, and stops them
   await expect(opened.locator("h1")).toHaveText("Open the link again");
 });
 
-test("where the browser keeps nothing, asking for emails does not stand in for saving the link", async ({
+test("where the browser keeps nothing, no email stands in for saving the link", async ({
   page,
   browserName,
 }) => {
@@ -234,11 +298,18 @@ test("where the browser keeps nothing, asking for emails does not stand in for s
     };
   });
   await ask(page);
-  await expect(page.locator(".notify")).toContainText(
-    "This window doesn't remember your inbox",
-  );
+  await page.evaluate(() => {
+    document.addEventListener("click", (event) => {
+      if ((event.target as Element).closest(".email-btn"))
+        event.preventDefault();
+    });
+  });
+  await page.getByRole("link", { name: "Email it to myself" }).click();
+  expect(await asksToLeave(page)).toBe(true);
   await signUp(page, address(browserName));
-  await expect(page.locator(".notify [role=status]")).toContainText("We wrote");
+  await expect(page.locator(".notify [role=status]")).toContainText(
+    "open the link we sent",
+  );
   expect(await asksToLeave(page)).toBe(true);
 });
 

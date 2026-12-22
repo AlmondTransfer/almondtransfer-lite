@@ -1095,9 +1095,6 @@ legend {
   align-items: center;
   gap: 16px 24px;
 }
-.card-actions + .hint {
-  margin-top: 16px;
-}
 
 /* An email when files arrive, on the inbox's card. */
 .notify {
@@ -1118,6 +1115,10 @@ legend {
 .notify .card-text {
   margin-top: 8px;
 }
+/* One space between the buttons, now that there can be three. */
+.inbox-card .card-actions {
+  gap: 16px;
+}
 .notify-row {
   display: flex;
   flex-wrap: wrap;
@@ -1128,9 +1129,6 @@ legend {
   flex: 1 1 220px;
   width: auto;
   min-width: 0;
-}
-.notify .hint {
-  color: var(--footnote);
 }
 .card-said {
   margin-top: 12px;
@@ -1155,6 +1153,7 @@ legend {
   font-size: 13px;
   line-height: 16px;
   letter-spacing: 0.1em;
+  text-decoration: none;
   text-transform: uppercase;
   cursor: pointer;
 }
