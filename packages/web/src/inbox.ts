@@ -381,7 +381,8 @@ async function show(
         askFirst({
           ...common,
           label: "Stop accepting files",
-          question: "Stop accepting files? People can't send more.",
+          question:
+            "Stop accepting files? Nobody will be able to send you more.",
           yes: "Stop",
           act: async () => {
             await closeRequest(api, inbox.id, root);
@@ -566,7 +567,7 @@ const unverified = () =>
     h(
       "span",
       { class: "tip" },
-      "Anyone with your link can send files. Open only what you expect.",
+      "Anyone with your link can send files, so only open what you were expecting.",
     ),
   );
 

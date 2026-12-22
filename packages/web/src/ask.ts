@@ -423,7 +423,7 @@ function readyPage(
       h(
         "h1",
         { class: "title" },
-        "Ready. Save your inbox, then share the link.",
+        "Save your inbox link, then share the other one.",
       ),
       h("p", { class: "lede" }, summary),
     ],

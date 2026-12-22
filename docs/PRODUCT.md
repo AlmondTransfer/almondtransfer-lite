@@ -15,6 +15,8 @@ clinic collecting forms. **Neither side should need to know what encryption is.*
 - **One main button per screen.** Everything else is secondary and visually quieter.
 - **People don't read** (operator, 2026-12-22). The fewest words that are true, one short sentence where a
   paragraph is tempting, and no small print under a field. The detail is on How it works and in the questions.
+- **Write the way a person talks** (operator, 2026-12-22). Whole, ordinary sentences, each thing said once. No
+  slogans, no strings of clipped sentences, and no colon where "so", "and" or "because" would do.
 - **Plain words**: "Share files", "Ask for files", "Send files", "Download". Never "key pair", "KEM",
   "fragment" or "ciphertext" on the main screens.
 - **Share, never Send, for files that go out with a link**: nothing is sent to anyone (D71). "Send" is for
@@ -62,7 +64,7 @@ the right; on a phone the green part sits above the action.
 
   The defaults (D64) are enough for most requests, and keep less for less long. Fixed choices, not
   free entry: fewer mistakes, and the server checks each value against the same list (L7).
-- Then **"Ready. Save your inbox, then share the link."** (D76), with what was chosen in one line ("Works
+- Then **"Save your inbox link, then share the other one."** (D76), with what was chosen in one line ("Works
   for 1 day · up to 25 files · 1 GB total · 3 downloads", and "password on" with one), both links shown in
   full in two boxes that look different, and **Ask for more files**, back to the form:
   1. **Your inbox link**, marked "Keep private". First, in red: *Save this link now.
@@ -103,7 +105,7 @@ the right; on a phone the green part sits above the action.
   inside" lists the names. Decryption happens in the browser while saving.
 - Each row says when it arrived, when it will be deleted (in amber when under a day), and the downloads
   left, with **Delete** for that sending. Each is marked **Unverified** in red; on hover, tap or focus:
-  "Anyone with your link can send files. Open only what you expect."
+  "Anyone with your link can send files, so only open what you were expecting."
 - A download shows a bar and its percentage. Where the browser saves through its own storage, it then
   shows **Save file**, in case the download did not start by itself (D39).
 - Secondary: **Copy link to share**, **Copy inbox link**, **Stop accepting files**, **Delete everything
@@ -118,7 +120,7 @@ the right; on a phone the green part sits above the action.
 - One button: **Encrypt and share 3 files**, and under it: *You'll get one link to share. Only you can
   delete the files.* The upload shows what sending shows. Stopped, nothing is shared yet: **Encrypt and
   share the rest** goes on, and **Start over** deletes what was uploaded.
-- Then **"Ready. Copy the link and share it."**, with what was chosen in one line. **Your link**, in full,
+- Then **"Your link is ready to share."**, with what was chosen in one line. **Your link**, in full,
   with, first, in red: *Anyone with this link can open the files.* **Copy link**, **Email the link** (as
   on screen 1; it says that a password is needed, never which), **Share** and **QR code**. With a password,
   the warning names both, and the password is shown hidden, with **Copy password**. The

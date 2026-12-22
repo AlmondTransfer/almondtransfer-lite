@@ -274,7 +274,7 @@ function show(
         h(
           "p",
           { class: "request-warn" },
-          "This was written by the person who gave you the link. We don't know who they are, and we can't check the files: open only what you expect. ",
+          "This was written by the person who gave you the link. We don't know who they are and we can't check the files, so only open what you were expecting. ",
           h("a", { attrs: { href: `/report#s/${id}` } }, "Report these files"),
         ),
       ),

@@ -70,7 +70,7 @@ test("a request's links: the inbox to save comes first, then the link to share",
 }) => {
   const { share, inbox } = await ask(page);
   await expect(page.locator("h1")).toHaveText(
-    "Ready. Save your inbox, then share the link.",
+    "Save your inbox link, then share the other one.",
   );
   const cards = page.locator("main section");
   await expect(cards).toHaveCount(2);
@@ -296,7 +296,7 @@ test("an owner asks for emails, turns them on from the first one, and stops them
   expect(await asksToLeave(page)).toBe(false);
   const [mail, ...others] = await mailTo(to);
   expect(others).toEqual([]);
-  expect(mail).not.toMatch(/Q4/);
+  expect(mail).not.toContain("receipts"); // not "Q4", which its random link can hold
   expect(mail).not.toContain(new URL(inbox).hash.slice(1));
   expect(seen.join("\n")).toContain(to); // positive control: the recording holds what was sent
   expect(seen.join("\n")).not.toContain(new URL(inbox).hash.slice(1));

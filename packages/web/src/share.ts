@@ -330,7 +330,7 @@ function readyPage(
     side: [
       h("div", { class: "done-mark", attrs: { "aria-hidden": "true" } }),
       ...side(
-        "Ready. Copy the link and share it.",
+        "Your link is ready to share.",
         h("p", { class: "lede" }, summary),
       ),
     ],

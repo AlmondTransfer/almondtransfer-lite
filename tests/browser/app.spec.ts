@@ -930,7 +930,7 @@ test("every sending is marked unverified, and says why on hover or focus", async
     const tags = page.locator(".dlv-title .unverified");
     await expect(tags).toHaveCount(2);
     const why =
-      "Anyone with your link can send files. Open only what you expect.";
+      "Anyone with your link can send files, so only open what you were expecting.";
     const tip = tags.nth(0).locator(".tip");
     await expect(tip).toHaveText(why);
     const width = async () => (await tip.boundingBox())?.width ?? 0;
@@ -1112,7 +1112,7 @@ test("the links page says what was chosen, and leads back to the form", async ({
     await page.locator("button.ask").click();
     await expect(page.locator(".side .eyebrow")).toHaveText("Your links");
     await expect(page.locator("h1")).toHaveText(
-      "Ready. Save your inbox, then share the link.",
+      "Save your inbox link, then share the other one.",
     );
     await expect(page.locator(".side .lede")).toHaveText(
       "Works for 10 minutes · up to 1 file · 10 MB total · 1 download",

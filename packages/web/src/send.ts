@@ -84,7 +84,7 @@ function requestBox(request: OpenedRequest): HTMLElement {
     h(
       "p",
       { class: "request-warn" },
-      "This request was written by the person who sent you the link. We don't know who they are: send files only to people you trust. ",
+      "This request was written by the person who sent you the link. We don't know who they are, so only send files to people you trust. ",
       h(
         "a",
         { attrs: { href: `/report#${request.requestId}` } },

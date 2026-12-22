@@ -29,7 +29,7 @@ export function faqPage(): void {
       h(
         "p",
         { class: "lede" },
-        "Short answers. For the technical detail, see ",
+        "If you want the technical side, read ",
         h("a", { class: "lime-link", attrs: { href: "/how" } }, "How it works"),
         ".",
       ),
@@ -37,99 +37,96 @@ export function faqPage(): void {
     main: [
       question(
         "Should I share files, or ask for them?",
-        "Share when you have the files: you get one link, and anyone with it can open them. Ask when someone else has them: they send the files to your private inbox, and only you can open them. If only one person may see your files, have them ask you: then nobody else can open what you send, even with the link.",
+        "If you have the files, share them. You get a link, and anyone who has it can open them. If someone else has the files, ask for them and they arrive in an inbox that only you can open. When your files are for one person only, get that person to ask you for them. Then nobody else can open them, even if the link gets out.",
       ),
       question(
         "Who can open files I share?",
-        "Anyone with the link, until it ends. Give it only to the people the files are for. For more protection, turn on Password and give people the password separately, for example by phone.",
+        "Anyone who has the link, until it ends, so be careful who you give it to. You can also add a password and tell people what it is some other way, like over the phone.",
       ),
       question(
         "Can I delete files I shared, or copy the link again?",
-        "Yes, on the browser where you shared them: open this site, and they're listed on the first page. There you can copy the link, see how often each file was downloaded, and delete one file or all of them. The link itself can't delete anything. If that browser forgets them, nobody can delete them early, but they're still deleted when the link ends.",
+        "Yes, in the browser you shared them from. Your files are listed on the first page, where you can copy the link again, see how often each file was downloaded, and delete them. People who only have the link can't delete anything. If your browser loses the list, the files stay until the link ends and are deleted then.",
       ),
       question(
         "Why ask for files, instead of having them sent?",
-        "When you ask, your browser makes a key that only you hold. The link you share lets people lock files to that key, so only you can open them: not us, and not anyone else who has the link. The people sending need no account and nothing to install.",
+        "Because only you can open what arrives. Your browser makes a key and keeps it. People who have your link can lock files to that key, but they can't open them, and neither can we. The people sending don't need an account.",
       ),
       question(
         "What does post-quantum mean?",
-        "Quantum computers may one day break much of the encryption used today. Files here are protected by two methods together: ML-KEM, a standard designed to resist quantum computers, and X25519, a well-tested classic one. Someone would have to break both.",
+        "Quantum computers may one day break much of the encryption used today. We protect your files with two methods at once. ML-KEM is a standard designed to resist quantum computers, and X25519 has been in use for years. Someone would have to break both to get at a file.",
       ),
       question(
         "What does end-to-end mean?",
-        "Files are encrypted on the device they leave and decrypted only on the device that opens them. On the way and in storage, they stay encrypted.",
+        "Your files are encrypted before they leave your device and decrypted on the device that opens them. What we store is always encrypted.",
       ),
       question(
         "Who can open files sent to my inbox?",
-        "Only someone with your inbox link, or the browser where you asked. Keep your inbox link private.",
+        "You can, in the browser you asked from. So can anyone who has your inbox link, which is why you should keep it to yourself.",
       ),
       emailsOn &&
         question(
           "Can I get an email when files arrive?",
-          "Yes, if you want one. After you ask for files, enter your email address, then open the link in the email we send you. From then on we write when files arrive. Our email can't include your inbox link, because we never see it: its button opens your inbox in the browser where you asked. For any other device, press Email it to myself when you get your links, and your own mail app sends the link to you. Every email from us has a link that stops them.",
+          "Yes. After you ask for files, type your email address and press the button in the email we send you. We'll write to you when files arrive, and you can stop the emails from any of them. The button in those emails only opens your inbox in the browser you asked from, because we never see your inbox link and can't send it to you. If you want to open your inbox on another device, email the link to yourself or save it as a file.",
         ),
       question(
         "Can I send a link by email?",
-        "Yes. Email the link opens your own mail app, with the message already written. It's sent by you, not by us: the link holds a key that we must never see. Mail providers can see what you email, so whoever can read that mail could open files you share, or your inbox if you emailed its link to yourself. A password that isn't in the email protects against that.",
+        "Yes. The email buttons open your own mail app with the message already written, and you send it yourself, so we never see the link. Your mail provider can, and anyone who can read that email can use the link in it. If that worries you, add a password and leave it out of the email.",
       ),
       question(
         "Can I add a password?",
-        "Yes, to files you share and to your inbox. Turn on Password before you make the link. Then the link opens the files only with the password, except on the browser where you made it. The password never leaves the device it is typed on. Nobody can reset it, not even us.",
+        "Yes, for files you share and for your inbox. Turn on Password before you make the link. After that, people need both the link and the password, except in the browser where you made it. We never see the password, so we can't reset it if you forget it.",
       ),
       question(
         "What can you see?",
-        "File sizes, how many files there are, when they were sent and downloaded, and IP addresses. Never the files, or their names or folders. The name and message you write only if someone with your link reports it.",
+        `We can see how many files there are, how big they are, when they were sent and downloaded, and IP addresses${emailsOn ? ", and your email address if you asked for emails" : ""}. We can't see the files, their names or their folders. If someone reports your link, we also get the name and message you wrote with it.`,
       ),
       question(
         "How long are files kept?",
-        `For the time you choose, at most ${longest}. Files you share are deleted when their link ends; files sent to your inbox, that long after they arrive. You can delete them sooner. The one exception is when we must keep them longer for the police.`,
+        `As long as you choose, up to ${longest}. Files you share are deleted when the link ends. In your inbox, the time starts when a file arrives. You can delete files sooner yourself. We only keep them longer when we have to for the police.`,
       ),
       question(
         "What are the limits?",
-        `Sharing: up to ${String(share.maxFiles)} files and ${size(share.maxBytes)} in all with each link, and ${String(plan.sharesPerVisitorPerDay)} links a day. You choose how often each file can be downloaded, or set no limit. Asking: up to ${String(Math.max(...plan.maxFiles))} files and ${size(Math.max(...plan.maxBytes))} in all, and each file can be downloaded up to ${String(Math.max(...plan.downloadsPerFile))} times. Every link works for up to ${longest}.`,
+        `You can share up to ${String(share.maxFiles)} files with each link, ${size(share.maxBytes)} in all, and make ${String(plan.sharesPerVisitorPerDay)} of those links a day. You decide how many times each file can be downloaded. When you ask for files, people can send you up to ${String(Math.max(...plan.maxFiles))} files, ${size(Math.max(...plan.maxBytes))} in all, and you can download each one up to ${String(Math.max(...plan.downloadsPerFile))} times. Links work for up to ${longest}.`,
       ),
       question(
         "Do I need an account?",
-        "No, and nothing to install. It works in your web browser.",
+        "No, and you don't have to install anything. It runs in your web browser.",
       ),
       question(
         "I lost my inbox link. What now?",
-        "On the browser where you asked, open this site: your inbox is listed on the first page. If you emailed the link to yourself or saved it as a file, search your mail or files for \u201cMy inbox link\u201d. Without any of these, nobody can open the files, not even us. They are deleted when their time runs out.",
+        "Open this site in the browser you asked from. Your inbox is listed on the first page. If you emailed the link to yourself or saved it, search your mail or files for \u201cMy inbox link\u201d. If none of that works, we can't open the files for you. They'll be deleted when their time runs out.",
       ),
       question(
         "Can I trust the files I receive?",
-        "We can't see inside them, and we don't know who sent or shared them. Open only files you expect, from people you trust.",
+        "We can't check them for you, because we can't see what's inside, and we don't know who sent them. Only open files you were expecting from someone you trust.",
       ),
       question(
         "Someone sent me a link that looks wrong.",
-        "The words that come with a link are written by the person who made it, and we don't know who they are. Send files only to people you trust, and open only what you expect. To tell us about a link used for phishing, malware or other abuse, ",
+        "The name and message on a link were written by whoever made it, and we don't know who that is. If something looks wrong, don't open anything and don't send anything. If you think it's phishing, malware or some other abuse, please ",
         h("a", { attrs: { href: "/report" } }, "report it"),
         ".",
       ),
       humanCheckOn &&
         question(
           "Why do I sometimes need to tick a box?",
-          "It shows you're a person, so bots can't misuse the service. The check comes from Cloudflare and runs in a separate frame when you share files, ask for them, send them or report a link. Cloudflare sees your IP address and your browser, but not your files, your links or your keys.",
+          "To keep bots out. The check comes from Cloudflare, and it runs in a separate frame when you share files, ask for them, send them or report a link. Cloudflare sees your IP address and your browser. It can't see your files, links or keys.",
         ),
-      question(
-        "Is it free?",
-        "Yes. There are no ads, and no tracking scripts.",
-      ),
+      question("Is it free?", "Yes, and we don't run ads or tracking scripts."),
       question(
         "Is it open source?",
-        "Yes. Anyone can read and check the code, and run their own copy. ",
+        "Yes. Anyone can read the code or run their own copy. ",
         h("a", { attrs: { href: sourceUrl } }, "See the code"),
         ".",
       ),
       question(
         "Can I host it myself?",
-        "Yes. On your own server, one command sets up the site and its storage. It can also use storage you already have, such as Cloudflare R2. ",
+        "Yes. One command sets up the site and its storage on your own server. If you already have storage, such as Cloudflare R2, you can use that. ",
         h("a", { attrs: { href: selfHostUrl } }, "Instructions"),
         ".",
       ),
       question(
         "Has it been checked by security experts?",
-        "Not yet by an outside firm. Its encryption follows published specifications, and anyone can read its code. To report a security problem, ",
+        "Not by an outside firm yet. The encryption follows published specifications and the code is public, so anyone can check it. If you find a security problem, please ",
         h("a", { attrs: { href: securityUrl } }, "tell us privately"),
         ".",
       ),

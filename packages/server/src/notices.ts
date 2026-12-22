@@ -103,7 +103,7 @@ export function confirmEmail(
       button: "Validate my email",
       link: answerLink(origin, id, token, "on"),
     },
-    ["Not you? Do nothing: you won't hear about any files."],
+    ["If this wasn't you, you can ignore this email."],
   );
 }
 
@@ -127,15 +127,15 @@ export function arrivedEmail(
       title: `${many} arrived in your inbox`,
       before: [
         files === 1
-          ? `Download it before ${time} (UTC). Then it is deleted.`
-          : `Download them before ${time} (UTC). Then the first is deleted.`,
+          ? `Download it before ${time} (UTC), when it will be deleted.`
+          : `Download them before ${time} (UTC), when the first one will be deleted.`,
       ],
       button: "Open your inbox",
       link: `${origin}/o/${id}`,
     },
     [
       "On another device, use the inbox link you saved or emailed to yourself.",
-      "Open only files you expect.",
+      "Only open files you were expecting.",
     ],
     answerLink(origin, id, token, "stop"),
   );
