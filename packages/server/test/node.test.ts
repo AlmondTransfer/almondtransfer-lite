@@ -18,7 +18,7 @@
 //   with the pages without a file of their own answered from index.html; and with a drawn page cached
 //   as other files are.
 // - "each API call is counted": on 2026-12-18, with X-Forwarded-For believed without TRUST_PROXY; and
-//   with it never believed.
+//   with it never believed. On 2026-12-21, with its first address believed, as before.
 // - "the bot check's page": on 2026-12-18, with the check page served for every host; and with the
 //   check host given the app's files and API.
 // - "served with their types": on 2026-12-21, with _headers known by its path's text, as before: asked
@@ -244,7 +244,8 @@ test("each API call is counted for the connection's address, or behind a proxy f
       return Promise.resolve(true);
     },
   };
-  const forwarded = { "x-forwarded-for": "198.51.100.1, 10.0.0.1" };
+  // The visitor wrote the first; the proxy added the address it saw.
+  const forwarded = { "x-forwarded-for": "10.0.0.1, 198.51.100.1" };
   for (const trustProxy of [false, true]) {
     const direct = createServer(
       nodeHandler({ ...app.deps, limiter }, pages, trustProxy),

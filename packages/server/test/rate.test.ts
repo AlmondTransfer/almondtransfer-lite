@@ -9,13 +9,14 @@
 // - "reports have": with reports not counted under their own kind.
 // - "own plan": with zero accepted; and with keys other than the limits accepted.
 // - "wrangler.jsonc": with RATE_ASK's limit at 11.
+// - "whole /64" (2026-12-21): with each address counted by itself, as before.
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
 import { defaultPlan, planWith, type Plan } from "../src/plan.ts";
-import { memoryLimiter } from "../src/rate.ts";
+import { memoryLimiter, oneVisitor } from "../src/rate.ts";
 import { rows, sql } from "../src/sql.ts";
 import { sweep } from "../src/sweep.ts";
 import { createRequest, newRequester, newServer } from "./helpers.ts";
@@ -65,6 +66,41 @@ test("a visitor may ask for files as many times a day as the plan allows; others
   server.from(A);
   server.advance(DAY);
   assert.equal((await ask(server)).status, 201);
+});
+
+test("an IPv6 visitor is their whole /64: another address in it is no new visitor (D69)", async () => {
+  const server = limited({
+    requestsPerVisitorPerDay: 2,
+    rates: { ...lifted, report: 1 },
+  });
+  const report = () => server.call("POST", "/api/requests/x/report", {});
+  server.from("2001:db8:1:2::1");
+  assert.equal((await ask(server)).status, 201);
+  assert.notEqual((await report()).status, 429);
+  server.from("2001:db8:1:2:ffff:eeee:dddd:cccc");
+  assert.equal((await ask(server)).status, 201);
+  assert.equal((await ask(server)).body.error, "too-many-today");
+  server.from("2001:db8:1:3::1");
+  assert.equal((await ask(server)).status, 201, "the next /64 is another");
+});
+
+test("what an address counts as", () => {
+  for (const [address, visitor] of [
+    ["192.0.2.1", "192.0.2.1"],
+    ["192.0.2.1:50123", "192.0.2.1"],
+    ["::ffff:192.0.2.1", "192.0.2.1"],
+    ["::ffff:c000:201", "192.0.2.1"],
+    ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"],
+    ["2001:DB8:1:2::", "2001:db8:1:2::/64"],
+    ["2001:db8::42", "2001:db8:0:0::/64"],
+    ["2001:0db8:0000:0000:ffff::1", "2001:db8:0:0::/64"],
+    ["[2001:db8::42]:443", "2001:db8:0:0::/64"],
+    ["fe80::1%en0", "fe80:0:0:0::/64"],
+    ["::1", "0:0:0:0::/64"],
+    ["unknown", "unknown"],
+    ["not:an:address", "not:an:address"],
+  ] as const)
+    assert.equal(oneVisitor(address), visitor, address);
 });
 
 test("the database keeps no address: an HMAC under a salt made each day, both gone once the day is over", async () => {

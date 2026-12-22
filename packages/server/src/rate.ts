@@ -5,8 +5,8 @@
 //   - new requests a day from one visitor, at most plan.requestsPerVisitorPerDay, counted in the
 //     database under an HMAC of the address keyed by a random salt made each day; the sweep deletes the
 //     salt and the counts once the day is over.
-// A visitor is the address the platform gives: CF-Connecting-IP on Workers, the connection's on Node.
-// Nothing here stores or logs an address.
+// A visitor is the address the platform gives: CF-Connecting-IP on Workers, the connection's on Node;
+// of an IPv6 address, its network (oneVisitor). Nothing here stores or logs an address.
 import { random, toBase64url, utf8 } from "@almondtransfer-lite/crypto/bytes";
 import type { Deps } from "./api.ts";
 import type { Plan } from "./plan.ts";
@@ -17,6 +17,45 @@ export type RateKind = keyof Plan["rates"];
 
 /** The visitor of every call whose address the platform does not give: they share one count. */
 export const UNKNOWN_VISITOR = "unknown";
+
+/**
+ * What the limits count an address as (D69). One IPv6 connection usually has a whole /64, more addresses
+ * than could ever be counted one by one, so an IPv6 address counts as its /64. An IPv4 address
+ * counts as itself, also when written as IPv6 (::ffff:192.0.2.1) or with a port, as some proxies do.
+ */
+export function oneVisitor(address: string): string {
+  const withPort = /^\[(.*)\](?::\d+)?$|^(\d+(?:\.\d+){3}):\d+$/.exec(address);
+  const bare = withPort?.[1] ?? withPort?.[2] ?? address;
+  if (!bare.includes(":")) return bare;
+  let host: string;
+  try {
+    // The URL parser writes every IPv6 address one way. It takes no zone (%eth0).
+    host = new URL(`http://[${bare.replace(/%.*$/, "")}]/`).hostname;
+  } catch {
+    return bare;
+  }
+  const [front = "", back] = host.slice(1, -1).split("::");
+  const list = (part: string | undefined) => (part ? part.split(":") : []);
+  const groups =
+    back === undefined
+      ? list(front)
+      : [
+          ...list(front),
+          ...Array<string>(8 - list(front).length - list(back).length).fill(
+            "0",
+          ),
+          ...list(back),
+        ];
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff")
+    return groups
+      .slice(6)
+      .flatMap((group) => {
+        const value = parseInt(group, 16);
+        return [value >> 8, value & 255];
+      })
+      .join(".");
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
 
 export interface Limiter {
   /** Counts a call of this kind from the visitor; false if they are over the minute's limit. */

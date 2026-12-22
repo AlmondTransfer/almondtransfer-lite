@@ -4,7 +4,7 @@
 //   DATABASE     SQLite file (default almondtransfer.sqlite; ":memory:" keeps nothing)
 //   STATIC_DIR   the built app (default packages/web/dist)
 //   HOST, PORT   where to listen (default 127.0.0.1:8080)
-//   TRUST_PROXY  "1" when a proxy in front sets X-Forwarded-For: limits then count its first address
+//   TRUST_PROXY  "1" when a proxy in front sets X-Forwarded-For: limits then count its last address
 //   PLAN         this instance's own per-visitor limits and safeguards, as JSON (plan.ts, planWith)
 //   The bot check (D54), optional: TURNSTILE_SECRET and TURNSTILE_HOSTNAME (the check page's hostname,
 //   which Turnstile reports), and CHECK_HOST (the Host header of requests for the check page) with

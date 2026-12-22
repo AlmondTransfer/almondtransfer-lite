@@ -123,9 +123,10 @@ function checkServer(check: CheckPage) {
   };
 }
 
-/** A request handler for node:http. `staticDir` holds the built app; without it only the API answers. */
-/** `trustProxy`: take the visitor's address from X-Forwarded-For's first entry, as a proxy in front
- * sets it, instead of the connection's (rate.ts). */
+/** A request handler for node:http. `staticDir` holds the built app; without it only the API answers.
+ * `trustProxy`: take the visitor's address from X-Forwarded-For's last entry, the one the proxy in front
+ * wrote, instead of the connection's (rate.ts). A proxy may keep what it was sent and add to it, so
+ * anyone can write the entries before it. */
 export function nodeHandler(
   deps: Deps,
   staticDir?: string,
@@ -138,11 +139,12 @@ export function nodeHandler(
   };
   const visitorOf = (message: IncomingMessage): string => {
     const forwarded = message.headers["x-forwarded-for"];
-    const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)
-      ?.split(",")[0]
+    const last = (Array.isArray(forwarded) ? forwarded.join(",") : forwarded)
+      ?.split(",")
+      .at(-1)
       ?.trim();
     return (
-      (trustProxy && first ? first : message.socket.remoteAddress) ??
+      (trustProxy && last ? last : message.socket.remoteAddress) ??
       UNKNOWN_VISITOR
     );
   };

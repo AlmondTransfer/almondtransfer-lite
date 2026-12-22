@@ -351,7 +351,7 @@ either one breaks the download on that architecture. Only versions with no tag a
 the bucket's origin (`BUCKET_ORIGIN=… pnpm build`, "The pages"; with the bot check also `CHECK_ORIGIN`,
 `APP_ORIGIN` and `TURNSTILE_SITE_KEY`, which build `dist-check/`), and give the bucket the rules in
 `packages/server/src/setup.ts`. Behind a reverse proxy, `TRUST_PROXY=1` makes the per-visitor limits count
-the proxy's X-Forwarded-For address instead of the proxy's own; `PLAN` sets the instance's own per-visitor
+the last address in X-Forwarded-For, the one that proxy wrote, instead of the proxy's own (D69); `PLAN` sets the instance's own per-visitor
 limits and safeguards (`planWith` in `packages/server/src/plan.ts`). The gate runs the storage and API
 tests against a throwaway Garage server (`scripts/garage.ts`), locally and in CI (D27).
 
@@ -457,7 +457,7 @@ Cost control and the operator's numbers come from three small pieces.
   outer backstop.
 - **Per-visitor limits** (`packages/server/src/rate.ts`, D48), on top of each request's own limits and
   the safeguards: at most 600 API calls, 10 new requests, 120 files started and 5 reports a minute from
-  one address, counted by Cloudflare's rate-limiting binding (approximate, per location; in memory on
+  one address (an IPv6 address counts as its /64, D69), counted by Cloudflare's rate-limiting binding (approximate, per location; in memory on
   Node), and 20 new requests a day (D8), counted in the database under an HMAC of the address keyed by
   a salt made each day. The sweep deletes each day's salt and counts once the day is over. Past a limit,
   the API answers 429 with one plain sentence.

@@ -21,7 +21,12 @@ import {
 } from "./human.ts";
 import type { Plan } from "./plan.ts";
 import { notGone, objectKey, removeObjects } from "./remove.ts";
-import { countRequest, type Limiter, type RateKind } from "./rate.ts";
+import {
+  countRequest,
+  oneVisitor,
+  type Limiter,
+  type RateKind,
+} from "./rate.ts";
 import { mailReport } from "./report-mail.ts";
 import { guard } from "./safeguards.ts";
 import type {
@@ -1036,7 +1041,8 @@ export async function handle(
 ): Promise<Response> {
   try {
     const { pathname } = new URL(request.url);
-    const call: Deps = visitor === undefined ? deps : { ...deps, visitor };
+    const call: Deps =
+      visitor === undefined ? deps : { ...deps, visitor: oneVisitor(visitor) };
     if (!(await allowed(call, "api"))) throw refuse(429, "too-many-tries");
     for (const [method, path, run] of routes) {
       const match = path.exec(pathname);

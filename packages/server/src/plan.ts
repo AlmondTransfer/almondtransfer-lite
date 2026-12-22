@@ -37,8 +37,6 @@ export interface Plan {
   readonly keepUsageDays: number;
   /** Days abuse reports are kept. */
   readonly keepReportsDays: number;
-  /** Service-wide thresholds (D19, D47): at 80% the operator is alerted; past 100% new requests and
-   * uploads are refused. Downloads are only alerted on. Days are UTC. */
   /** Calls a minute from one visitor (D48): to the API at all, to ask for files, to start a file, to
    * report. On Workers the same numbers are in wrangler.jsonc's rate-limiting bindings. */
   readonly rates: {
@@ -51,6 +49,8 @@ export interface Plan {
   readonly requestsPerVisitorPerDay: number;
   /** Abuse reports emailed to the operator a day; the rest wait in the database (D50). */
   readonly reportEmailsPerDay: number;
+  /** Service-wide thresholds (D19, D47): at 80% the operator is alerted; past 100% new requests and
+   * uploads are refused. Downloads are only alerted on. Days are UTC. */
   readonly safeguards: {
     readonly storedBytes: number;
     readonly newBytesPerDay: number;

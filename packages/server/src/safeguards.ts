@@ -1,6 +1,6 @@
 // The service-wide safeguards (DECISIONS D19, D47; ARCHITECTURE.md, "Usage, limits and safeguards").
 // Before each costly action the API reads what each safeguard measures, in two small reads (gauges and
-// today's usage_daily rows, both kept by triggers: migration 0005), and:
+// today's usage_daily rows, both kept by triggers: migrations 0005 and 0007), and:
 //   - at 80% of a threshold, alerts the operator;
 //   - past 100%, alerts again and refuses new requests and uploads with "busy". Downloads are only
 //     alerted on, and deletion is never checked.
