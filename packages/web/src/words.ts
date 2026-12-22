@@ -18,6 +18,10 @@ const trim = (value: number, digits: number) =>
 export const plural = (count: number, one: string, many = `${one}s`) =>
   `${String(count)} ${count === 1 ? one : many}`;
 
+/** "PDF" for "form.pdf": a file's kind, as its name says it. */
+export const typeLabel = (name: string) =>
+  /\.([A-Za-z0-9]{1,4})$/.exec(name)?.[1]?.toUpperCase() ?? "FILE";
+
 /** A time left: "2 days, 5 hours", "5 hours", "12 minutes", "less than a minute". */
 export function timeLeft(milliseconds: number): string {
   const minutes = Math.floor(milliseconds / 60_000);
@@ -53,6 +57,12 @@ export function when(at: number, now = Date.now()): string {
         }).format(at);
   return `${date} at ${time}`;
 }
+
+/** The code of a failure from the client or the API. */
+export const codeOf = (error: unknown) =>
+  typeof error === "object" && error !== null && "code" in error
+    ? String(error.code)
+    : "unknown";
 
 /** The sentence for a failure code from the client or the API: what happened and what to do. */
 export function problem(code: string): string {

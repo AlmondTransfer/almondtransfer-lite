@@ -7,13 +7,12 @@ import {
   type Api,
   type Report,
 } from "@almondtransfer-lite/client";
-import { codeOf } from "./ask.ts";
 import { h, fill, icons } from "./dom.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
 import { button, page, status } from "./layout.ts";
 import { fit, readReportedLink } from "./reporting.ts";
 import { rememberedLinkKey } from "./store.ts";
-import { problem } from "./words.ts";
+import { codeOf, problem } from "./words.ts";
 
 const REASONS: readonly (readonly [Report["reason"], string])[] = [
   ["phishing", "Phishing or a scam"],

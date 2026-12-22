@@ -179,3 +179,61 @@ export function passwordField(input: HTMLInputElement, shown: boolean) {
   show(shown);
   return h("div", { class: "pw-field" }, input, toggle);
 }
+
+/**
+ * A button that asks once more, in its place, before it acts. `asking`, if given, holds the box while
+ * its question waits for an answer, and `answered` is called when the question is put away.
+ */
+export function askFirst(ask: {
+  look: "faint" | "text";
+  label: string;
+  question?: string;
+  yes: string;
+  no: string;
+  stop?: boolean;
+  act: () => Promise<void>;
+  failed: (error: unknown) => void;
+  asking?: Set<HTMLElement>;
+  answered?: (box: HTMLElement) => void;
+}): HTMLElement {
+  const box = h("div", {
+    class: ask.look === "faint" ? "confirm" : "dlv-remove",
+  });
+  const make = (label: string, stop: boolean, onClick: () => void) =>
+    h(
+      "button",
+      {
+        class:
+          `${ask.look === "faint" ? "btn-faint" : "text-btn"} ${stop ? "is-stop" : ""}`.trim(),
+        attrs: { type: "button" },
+        on: { click: onClick },
+      },
+      label,
+    );
+  const reset = () => {
+    fill(
+      box,
+      make(ask.label, ask.look === "faint" && ask.stop === true, question),
+    );
+    ask.answered?.(box);
+  };
+  const question = () => {
+    ask.asking?.add(box);
+    fill(
+      box,
+      ask.question !== undefined &&
+        h("p", { class: "side-hint" }, ask.question),
+      make(ask.yes, ask.stop === true, () => {
+        ask.asking?.delete(box);
+        ask.act().catch((error: unknown) => {
+          ask.failed(error);
+          reset();
+        });
+      }),
+      " ",
+      make(ask.no, false, reset),
+    );
+  };
+  reset();
+  return box;
+}
