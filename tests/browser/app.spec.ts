@@ -52,23 +52,13 @@
 // - "the page asks before it is left" (2026-12-21): with copying taken as done when it was asked for.
 // - "a wrong inbox link" (2026-12-21): with inbox.ts saving the link before it had opened the inbox, as
 //   before: the inbox's own secret was replaced, and its files could not be opened again.
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   expect,
   test,
   type BrowserContext,
-  type BrowserType,
-  type Dialog,
   type Page,
   type Request,
 } from "@playwright/test";
@@ -79,56 +69,20 @@ import {
   toBase64url,
 } from "../../packages/crypto/src/index.ts";
 import { encodeQr } from "../../packages/web/src/qr.ts";
-
-const BASE = "http://127.0.0.1:4173";
-const bucketOrigin = new URL(process.env["S3_ENDPOINT"] ?? "http://missing")
-  .origin;
-const sha256 = (bytes: Buffer) =>
-  createHash("sha256").update(bytes).digest("hex");
-
-/** Files on disk to send: a folder with subfolders, and two loose files. */
-function makeFiles(marker = "m") {
-  const root = mkdtempSync(join(tmpdir(), "almond-app-"));
-  const files: Record<string, Buffer> = {};
-  const write = (path: string, text: string, repeat: number) => {
-    const bytes = Buffer.from(text.repeat(repeat));
-    mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), bytes);
-    files[path] = bytes;
-  };
-  write(`Folder-${marker}/Sub/a-${marker}.txt`, `content-${marker} a `, 2000);
-  write(`Folder-${marker}/Sub/b.txt`, `content-${marker} b `, 3000);
-  write(`Folder-${marker}/c.txt`, `content-${marker} c `, 10);
-  write(`one-${marker}.pdf`, `content-${marker} one `, 5000);
-  write(`two-${marker}.txt`, `content-${marker} two `, 700);
-  return { root, files, path: (name: string) => join(root, name) };
-}
-
-/** The requester's browser, with storage that keeps files (WebKit needs a profile for it). */
-async function requesterBrowser(
-  browserType: BrowserType<object>,
-  options: { picker?: boolean } = {},
-) {
-  const profile = mkdtempSync(join(tmpdir(), "almond-profile-"));
-  const context = await browserType.launchPersistentContext(profile, {
-    baseURL: BASE,
-    acceptDownloads: true,
-  });
-  if (!options.picker)
-    await context.addInitScript(() => {
-      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
-    });
-  return {
-    context,
-    close: async () => {
-      await context.close();
-      rmSync(profile, { recursive: true, force: true });
-    },
-  };
-}
+import {
+  BASE,
+  asksToLeave,
+  bucketOrigin,
+  holdBucket,
+  makeFiles,
+  readZip,
+  recordAll,
+  requesterBrowser,
+  sha256,
+} from "./app.ts";
 
 async function ask(page: Page) {
-  await page.goto("/");
+  await page.goto("/ask");
   await page.locator("button.ask").click();
   const share = await page.locator("#share-link").textContent();
   const inbox = await page.locator("#inbox-link").textContent();
@@ -158,27 +112,6 @@ async function send(
   await expect(page.locator(".sent-title")).toHaveText("Sent.", {
     timeout: 30_000,
   });
-}
-
-/** The names, sizes and SHA-256 of a .zip's files, read by Python's zipfile, which also checks the CRCs. */
-function readZip(path: string): Record<string, string> {
-  const result = spawnSync(
-    "python3",
-    [
-      "-I",
-      "-c",
-      [
-        "import sys, json, zipfile, hashlib",
-        "z = zipfile.ZipFile(sys.argv[1])",
-        "assert z.testzip() is None",
-        "print(json.dumps({i.filename: hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()}))",
-      ].join("\n"),
-      path,
-    ],
-    { encoding: "utf8" },
-  );
-  if (result.status !== 0) throw new Error(`zipfile: ${result.stderr}`);
-  return JSON.parse(result.stdout) as Record<string, string>;
 }
 
 async function download(page: Page, row: number, label: string) {
@@ -827,7 +760,7 @@ test("a window that refuses the browser's storage, as Safari's private windows d
     const row = opened.locator(".dlv").nth(0);
     await row.getByRole("button", { name: "Download" }).click();
     await expect(row.locator(".dl-error")).toHaveText(
-      "Downloads don't work in this window. If it's a private window, open your inbox link in a normal one.",
+      "Downloads don't work in this window. If it's a private window, open your link in a normal one.",
     );
     expect(fromBucket).toEqual([]);
     expect(downloads).toEqual([]);
@@ -845,47 +778,6 @@ test("a window that refuses the browser's storage, as Safari's private windows d
     rmSync(disk.root, { recursive: true, force: true });
   }
 });
-
-/**
- * Whether leaving the page, for How it works, asks first. The question is answered "stay", so the page
- * stays; with no question, it leaves. Not by closing it: WebKit here never closes a page whose question
- * was once answered "stay".
- */
-async function asksToLeave(page: Page): Promise<boolean> {
-  const seen = { asked: false };
-  const answer = (dialog: Dialog) => {
-    seen.asked = dialog.type() === "beforeunload";
-    void dialog.dismiss();
-  };
-  page.on("dialog", answer);
-  const from = page.url();
-  await page.evaluate(() => {
-    setTimeout(() => {
-      location.href = "/how";
-    }, 0);
-  });
-  await expect
-    .poll(() => seen.asked || new URL(page.url()).pathname === "/how")
-    .toBe(true);
-  page.off("dialog", answer);
-  if (seen.asked) expect(page.url()).toBe(from);
-  return seen.asked;
-}
-
-/** Holds back the page's requests to the bucket until `go` is called. `asked` says one was made. */
-async function holdBucket(page: Page) {
-  let go = () => {};
-  const held = new Promise<void>((resolve) => {
-    go = resolve;
-  });
-  const state = { asked: false, go };
-  await page.route(`${bucketOrigin}/**`, async (route) => {
-    state.asked = true;
-    await held;
-    await route.continue();
-  });
-  return state;
-}
 
 test("the page asks before it is left while leaving would lose something, and only then", async ({
   browser,
@@ -920,7 +812,7 @@ test("the page asks before it is left while leaving would lose something, and on
 
     // With a password, until the password is copied too.
     const locked = await requester.context.newPage();
-    await locked.goto("/");
+    await locked.goto("/ask");
     await locked.locator("#password-on").check();
     await locked.locator("button.ask").click();
     await expect(locked.locator("#inbox-password")).toBeAttached();
@@ -1069,7 +961,7 @@ test("the first page: six promises one under another; lime only on the wordmark 
   );
   try {
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/ask");
     const titles = page.locator(".zero dt");
     await expect(titles).toHaveText([
       "Zero knowledge",
@@ -1205,7 +1097,7 @@ test("the links page says what was chosen, and leads back to the form", async ({
   const context = await browser.newContext({ baseURL: BASE });
   try {
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/ask");
     for (const choice of ["10 min", "1", "10 MB"])
       await page
         .locator(".seg label", { hasText: new RegExp(`^${choice}$`) })
@@ -1225,11 +1117,11 @@ test("the links page says what was chosen, and leads back to the form", async ({
     );
     await expect(
       page.getByRole("link", { name: "Ask for more files" }),
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/ask");
 
     // With a password, the line says so.
     const locked = await context.newPage();
-    await locked.goto("/");
+    await locked.goto("/ask");
     await locked.locator("#password-on").check();
     await locked.locator("button.ask").click();
     await expect(locked.locator(".side .lede")).toHaveText(
@@ -1261,7 +1153,7 @@ test("the links page: Share sends only the link to share, the inbox opens in a n
   });
   try {
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/ask");
     await expect(
       page.getByText("Post-quantum, end-to-end encryption"),
     ).toBeVisible();
@@ -1320,7 +1212,7 @@ test("report abuse: an inbox link is refused and never sent; a request link send
   const reporter = await browser.newContext({ baseURL: BASE });
   try {
     const page = await requester.newPage();
-    await page.goto("/");
+    await page.goto("/ask");
     await page.fill("#name", "Your bank");
     await page.fill("#message", "Upload a photo of your card.");
     await page.locator("button.ask").click();
@@ -1399,7 +1291,7 @@ test("report abuse: an inbox link is refused and never sent; a request link send
       await expect(
         tab.getByRole("link", { name, exact: true }),
       ).toHaveAttribute("href", href);
-    await tab.goto(`${BASE}/`);
+    await tab.goto(`${BASE}/ask`);
     await expect(tab.getByText("Free and open source")).toBeVisible();
   } finally {
     await reporter.close();
@@ -1504,19 +1396,6 @@ test("while sending, a file's row says how much has arrived, as the overall bar 
   }
 });
 
-/** Every request a context makes: address, headers and body. */
-function recordAll(context: BrowserContext) {
-  const seen: string[] = [];
-  context.on("request", (request: Request) => {
-    seen.push(
-      request.url(),
-      JSON.stringify(request.headers()),
-      request.postDataBuffer()?.toString("latin1") ?? "",
-    );
-  });
-  return seen;
-}
-
 test("a password: the inbox link alone opens nothing, a wrong password is refused, and the password never reaches the server (C10)", async ({
   browser,
   playwright,
@@ -1530,7 +1409,7 @@ test("a password: the inbox link alone opens nothing, a wrong password is refuse
   const seen = [asker, sender, other.context].map(recordAll);
   try {
     const page = await asker.newPage();
-    await page.goto("/");
+    await page.goto("/ask");
     await expect(page.locator("#password")).toBeHidden(); // off by default
     await page.locator("#password-on").check();
     const password = await page.locator("#password").inputValue();
@@ -1679,7 +1558,7 @@ test("a password shorter than 12 characters is refused on the page, and nothing 
   });
   try {
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/ask");
     await page.locator("#password-on").check();
 
     // Digits only, 30 long; the last kind left cannot be turned off.

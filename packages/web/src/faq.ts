@@ -8,6 +8,7 @@ import { securityUrl, selfHostUrl, sourceUrl } from "./product.ts";
 import { size, timeLeft } from "./words.ts";
 
 const plan = defaultPlan;
+const { share } = plan;
 
 function question(title: string, ...answer: Child[]): HTMLElement {
   return h(
@@ -34,12 +35,20 @@ export function faqPage(): void {
     ],
     main: [
       question(
-        "Why ask for files, instead of having them sent?",
-        "When you ask, your browser makes a key that only you hold. The link you share lets people lock files to that key, so only you can open them: not us, and not anyone else who has the link. The people sending need no account and nothing to install.",
+        "Should I share files, or ask for them?",
+        "Share when you have the files: you get one link, and anyone with it can open them. Ask when someone else has them: they send the files to your private inbox, and only you can open them. If only one person may see your files, have them ask you: then nobody else can open what you send, even with the link.",
       ),
       question(
-        "Can I send files with it?",
-        "Not directly. To send someone files, ask them to make a request here and share its link with you. Then only they can open what you send.",
+        "Who can open files I share?",
+        "Anyone with the link, until it ends. Give it only to the people the files are for. For more protection, turn on Password and give people the password separately, for example by phone.",
+      ),
+      question(
+        "Can I delete files I shared, or copy the link again?",
+        "Yes, on the browser where you shared them: open this site, and they're listed on the first page. There you can copy the link, see how often each file was downloaded, and delete one file or all of them. The link itself can't delete anything. If that browser forgets them, nobody can delete them early, but they're still deleted when the link ends.",
+      ),
+      question(
+        "Why ask for files, instead of having them sent?",
+        "When you ask, your browser makes a key that only you hold. The link you share lets people lock files to that key, so only you can open them: not us, and not anyone else who has the link. The people sending need no account and nothing to install.",
       ),
       question(
         "What does post-quantum mean?",
@@ -47,27 +56,27 @@ export function faqPage(): void {
       ),
       question(
         "What does end-to-end mean?",
-        "Files are encrypted on the sender's device and decrypted only on yours. On the way and in storage, they stay encrypted.",
+        "Files are encrypted on the device they leave and decrypted only on the device that opens them. On the way and in storage, they stay encrypted.",
       ),
       question(
-        "Who can open my files?",
+        "Who can open files sent to my inbox?",
         "Only someone with your inbox link, or the browser where you asked. Keep your inbox link private.",
       ),
       question(
-        "Can I protect my inbox with a password?",
-        "Yes. Turn on Password when you ask for files. Then your inbox link opens your files only with the password, except on the browser where you asked. The password never leaves your device. Nobody can reset it, not even us.",
+        "Can I add a password?",
+        "Yes, to files you share and to your inbox. Turn on Password before you make the link. Then the link opens the files only with the password, except on the browser where you made it. The password never leaves the device it is typed on. Nobody can reset it, not even us.",
       ),
       question(
         "What can you see?",
-        "File sizes, how many files there are, when they were sent, and IP addresses. Never the files, or their names or folders. Your request's name and message only if someone with your link reports it.",
+        "File sizes, how many files there are, when they were sent and downloaded, and IP addresses. Never the files, or their names or folders. The name and message you write only if someone with your link reports it.",
       ),
       question(
         "How long are files kept?",
-        `For the time you choose when you ask, at most ${longest} after they arrive. You can delete them sooner.`,
+        `For the time you choose, at most ${longest}. Files you share are deleted when their link ends; files sent to your inbox, that long after they arrive. You can delete them sooner.`,
       ),
       question(
         "What are the limits?",
-        `Each request takes up to ${String(Math.max(...plan.maxFiles))} files and ${size(Math.max(...plan.maxBytes))} in all. A link works for up to ${longest}, and each file can be downloaded up to ${String(Math.max(...plan.downloadsPerFile))} times.`,
+        `Sharing: up to ${String(share.maxFiles)} files and ${size(share.maxBytes)} in all with each link, and ${String(plan.sharesPerVisitorPerDay)} links a day. You choose how often each file can be downloaded, or set no limit. Asking: up to ${String(Math.max(...plan.maxFiles))} files and ${size(Math.max(...plan.maxBytes))} in all, and each file can be downloaded up to ${String(Math.max(...plan.downloadsPerFile))} times. Every link works for up to ${longest}.`,
       ),
       question(
         "Do I need an account?",
@@ -79,18 +88,18 @@ export function faqPage(): void {
       ),
       question(
         "Can I trust the files I receive?",
-        "Anyone with your link can send you files, and we can't see inside them. Open only files you expect, from people you trust.",
+        "We can't see inside them, and we don't know who sent or shared them. Open only files you expect, from people you trust.",
       ),
       question(
         "Someone sent me a link that looks wrong.",
-        "Each request is written by the person who made it, and we don't know who they are. Send files only to people you trust. To tell us about a link used for phishing, malware or other abuse, ",
+        "The words that come with a link are written by the person who made it, and we don't know who they are. Send files only to people you trust, and open only what you expect. To tell us about a link used for phishing, malware or other abuse, ",
         h("a", { attrs: { href: "/report" } }, "report it"),
         ".",
       ),
       humanCheckOn &&
         question(
           "Why do I sometimes need to tick a box?",
-          "It shows you're a person, so bots can't misuse the service. The check comes from Cloudflare and runs in a separate frame when you ask for files, send them or report a link. Cloudflare sees your IP address and your browser, but not your files, your links or your keys.",
+          "It shows you're a person, so bots can't misuse the service. The check comes from Cloudflare and runs in a separate frame when you share files, ask for them, send them or report a link. Cloudflare sees your IP address and your browser, but not your files, your links or your keys.",
         ),
       question(
         "Is it free?",

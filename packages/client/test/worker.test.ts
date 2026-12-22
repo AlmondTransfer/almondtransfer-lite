@@ -19,7 +19,7 @@
 // - "the pages": on 2026-12-19, with the Worker not marking link pages noindex; with every page marked;
 //   and with the page's description left out. Then, with /app's rule left out of _headers (the pages
 //   got Workers' own Cache-Control); and with no fallback to app.html for a page not drawn at deploy
-//   (/how answered 404).
+//   (/how answered 404). On 2026-12-22, with share links' pages not marked noindex.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -104,7 +104,7 @@ test("the pages are served with the same safe headers as on Node", async () => {
   assert.match(homeText, /<title>Almond Transfer Lite<\/title>/);
   assert.match(
     homeText,
-    /<meta\s+name="description"\s+content="Ask for files\. Only you can open them\./,
+    /<meta\s+name="description"\s+content="Share files, or ask anyone for theirs, with one link\./,
   );
   assert.equal(home.headers.get("x-robots-tag"), null);
   assert.equal(home.headers.get("cache-control"), "no-cache, no-transform");
@@ -142,6 +142,7 @@ test("the pages are served with the same safe headers as on Node", async () => {
   // other unknown path is not.
   const id = "AbCdEfGhIjKlMnOpQrSt_-";
   for (const path of [
+    "/ask",
     "/how",
     "/faq",
     "/report",
@@ -149,6 +150,8 @@ test("the pages are served with the same safe headers as on Node", async () => {
     "/privacy",
     `/r/${id}`,
     `/o/${id}`,
+    `/s/${id}`,
+    `/m/${id}`,
   ]) {
     const page = await server.fetch(path);
     assert.equal(page.status, 200, path);
@@ -171,7 +174,7 @@ test("the pages are served with the same safe headers as on Node", async () => {
     // A link's page is not to be listed by search engines; the others may be.
     assert.equal(
       page.headers.get("x-robots-tag"),
-      /^\/[ro]\//.test(path) ? "noindex" : null,
+      /^\/[rosm]\//.test(path) ? "noindex" : null,
       path,
     );
   }

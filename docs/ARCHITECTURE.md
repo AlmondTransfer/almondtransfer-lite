@@ -214,11 +214,12 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 
 ## The pages
 
-- **One page, eight screens**, chosen from the address by `packages/web/src/main.ts`: `/` (ask), `/r/<id>`
-  (send), `/o/<id>` (inbox), `/how`, `/faq` (questions), `/report` (report abuse), and `/terms` and
-  `/privacy` on an instance that names its operator (D56). TypeScript and plain DOM, no framework (D34). Both servers
-  answer these and nothing else unknown (`packages/server/src/pages.ts`): `/how`, `/faq`, `/terms` and
-  `/privacy` from their own file when the deploy drew one (D67), and every other page from `app.html`,
+- **One page, eleven screens**, chosen from the address by `packages/web/src/main.ts`: `/` (share) and
+  `/ask`, the first page's two tabs (D71); `/r/<id>` (send), `/o/<id>` (inbox), `/s/<id>` (shared files),
+  `/m/<id>` (your shared files, on the browser that shared them); `/how`, `/faq` (questions), `/report`
+  (report abuse), and `/terms` and `/privacy` on an instance that names its operator (D56). TypeScript and plain DOM, no framework (D34). Both servers
+  answer these and nothing else unknown (`packages/server/src/pages.ts`): `/ask`, `/how`, `/faq`, `/terms`
+  and `/privacy` from their own file when the deploy drew one (D67), and every other page from `app.html`,
   the page with nothing drawn; on Workers, they run the Worker, which fetches the file from the static
   assets. `/` is `index.html`.
 - **Nothing is parsed as HTML.** Names and messages come from strangers, so every text is set as text.
@@ -239,13 +240,13 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
   `frame-ancestors 'none'`, `Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` that turns
   off camera, microphone, location, payment and USB, and HSTS.
 - **Search engines and AI tools** (D59, D67): `scripts/deploy.ts` draws the pages anyone may land on
-  (the home page, How it works, the FAQ, and the terms and privacy notice on an instance that names its
+  (the first page's two tabs, How it works, the FAQ, and the terms and privacy notice on an instance that names its
   operator) into their own files, in Chromium (`packages/web/prerender.ts`), so a reader that runs no
   script finds the words a browser shows; the script draws the page again as it starts. Each drawn page
   has its own title, description, address (`canonical`) and link preview (`og-image.png`), and the home
   page describes the app in schema.org data (`application/ld+json`, which no browser runs, so the policy
   needs no hash for it). A link's page and Report abuse are `app.html`: nothing drawn, so a request's
-  name or message is never in a file. The deploy also writes `robots.txt` (everything may be read, with
+  or a share's name or message is never in a file. The deploy also writes `robots.txt` (everything may be read, with
   Content Signals saying so for search, AI answers and AI training), `sitemap.xml`, and `llms.txt` (a
   plain summary for AI tools, linking the design documents), each with the instance's address. A request
   link's or an inbox link's page is sent with `X-Robots-Tag: noindex`, by the Worker and by the Node

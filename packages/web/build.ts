@@ -109,7 +109,7 @@ export function pageFrom(
 /** What search results and link previews say of a page that is not one of SITE_PAGES: a link's page
  * among them, which never shows a request's name (D59). */
 export const GENERIC_DESCRIPTION =
-  "Ask for files. Only you can open them. Send a link to anyone: what they send is encrypted on their device first. Free, no account.";
+  "Share files, or ask anyone for theirs, with one link. Files are encrypted on the device before they leave it: we can't open them. Free, no account.";
 
 /** The pages anyone may land on: each is drawn into its own file at deploy (prerender.ts), with what
  * search results say of it, and listed in the sitemap (D67). */
@@ -124,6 +124,12 @@ export const SITE_PAGES: readonly {
     path: "/",
     file: "index.html",
     description:
+      "Share files with one link, or ask anyone for theirs. Encrypted end to end and post-quantum before they leave the device. Free, open source, no account.",
+  },
+  {
+    path: "/ask",
+    file: "ask.html",
+    description:
       "Ask anyone for files with one link. Files are encrypted on their device, end to end and post-quantum. Only you can open them. Free, open source, no account.",
   },
   {
@@ -136,7 +142,7 @@ export const SITE_PAGES: readonly {
     path: "/faq",
     file: "faq.html",
     description:
-      "Answers on post-quantum and end-to-end encryption, who can open files, passwords, how long files are kept, limits, cost, open source and hosting it yourself.",
+      "Answers on sharing and asking for files, post-quantum encryption, who can open files, passwords, limits, cost, open source and hosting it yourself.",
   },
   {
     path: "/terms",
@@ -213,7 +219,7 @@ export function headFor(head: PageHead): string {
 
 /** What the link preview's image shows (scripts/images.ts), for those who cannot see it. */
 const PREVIEW_ALT =
-  "Almond Transfer Lite. Post-quantum, end-to-end encryption. Ask for files. Only you can open them. Free, open source, no account.";
+  "Almond Transfer Lite. Post-quantum, end-to-end encryption. Share files. Ask for files. We can't open them. Free, open source, no account.";
 
 /** The head of every page as built, before an instance's own (prerender.ts, writeSiteFiles). */
 export const GENERIC_HEAD = headFor({
@@ -255,6 +261,8 @@ export function appData(appOrigin: string): object {
       url: "https://almondtransfer.com",
     },
     featureList: [
+      "Share files with one link",
+      "Ask anyone for files, sent to a private inbox",
       "End-to-end encryption",
       "Post-quantum: ML-KEM-768 with X25519 (hybrid)",
       "No account",
@@ -488,13 +496,14 @@ export function llmsTxtFor(appOrigin: string, withOperator: boolean): string {
   return [
     `# ${productName}`,
     "",
-    "> A free, open-source web app for asking for files. You send a link; anyone who has it can send you files, which are encrypted on their device, end to end and post-quantum, before they leave it. Only you can open them. No account. Files delete themselves after the time you choose.",
+    "> A free, open-source web app for sharing files and asking for them. Share: you choose files and get one link that opens them. Ask: anyone with your link can send files to your private inbox, and only you can open them. Files are encrypted end to end and post-quantum, on the device they leave. No account. Files delete themselves after the time you choose.",
     "",
     "The encryption is hybrid, ML-KEM-768 with X25519, in the age file format, and runs in the browser. The server stores only encrypted files and never has a key that opens them. It does see file sizes, counts, timing and IP addresses. Made by Almond Transfer (https://almondtransfer.com). Licence: AGPL-3.0.",
     "",
     "## Pages",
     "",
-    `- [Ask for files](${origin}/): make a link to send, and a private link to your inbox`,
+    `- [Share files](${origin}/): choose files and get one link that opens them`,
+    `- [Ask for files](${origin}/ask): make a link to send, and a private link to your inbox`,
     `- [How it works](${origin}/how): the encryption, what the server can see, and what it can't protect against`,
     `- [Frequently asked questions](${origin}/faq): passwords, how long files are kept, limits, cost, hosting it yourself`,
     "",

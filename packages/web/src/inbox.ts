@@ -22,9 +22,7 @@ import { bytesIn, insideList, rootWith, saveFiles } from "./received.ts";
 import { clearOldSaves } from "./save.ts";
 import {
   encodeSecret,
-  forgetInbox,
-  saveInbox,
-  savedInbox,
+  inboxes,
   savedRoot,
   secretOf,
   type SavedInbox,
@@ -47,7 +45,7 @@ export async function inboxPage(
   id: string,
   fragment: string,
 ): Promise<void> {
-  let inbox = savedInbox(id);
+  let inbox = inboxes.find(id);
   let fresh = false;
   if (fragment !== "") {
     let link: ReturnType<typeof readPrivateFragment>;
@@ -115,7 +113,7 @@ export async function inboxPage(
 /** Says so and forgets the inbox if the server says it has ended or is gone. */
 function ended(id: string, code: string): boolean {
   if (code !== "expired" && code !== "not-found") return false;
-  forgetInbox(id);
+  inboxes.forget(id);
   notice(
     code === "expired" ? "This request has ended" : "This inbox is gone",
     code === "expired"
@@ -161,7 +159,7 @@ function notice(title: string, sentence: string): void {
       h(
         "p",
         { class: "note" },
-        h("a", { attrs: { href: "/" } }, "Ask for files"),
+        h("a", { attrs: { href: "/ask" } }, "Ask for files"),
       ),
     ],
   });
@@ -300,9 +298,13 @@ async function show(
       said.textContent = problem(code);
       return;
     }
+    if (received.share) {
+      notice("This isn't an inbox link", problem("bad-link"));
+      return;
+    }
     if (unsaved) {
       unsaved = false;
-      saveInbox(inbox);
+      inboxes.save(inbox);
     }
     for (const box of asking) if (!box.isConnected) asking.delete(box);
     behind = asking.size > 0;
@@ -394,7 +396,7 @@ async function show(
         stop: true,
         act: async () => {
           await deleteRequest(api, inbox.id, root);
-          forgetInbox(inbox.id);
+          inboxes.forget(inbox.id);
           notice(
             "Everything is deleted",
             "The files are deleted, and the link no longer works.",

@@ -2,8 +2,8 @@
 
 ## In one sentence
 
-Ask anyone for files and receive them with post-quantum end-to-end encryption — no accounts, nothing to
-install, nothing to understand.
+Share files with one link, or ask anyone for theirs, with post-quantum end-to-end encryption — no accounts,
+nothing to install, nothing to understand.
 
 ## Who it is for
 
@@ -13,25 +13,36 @@ clinic collecting forms. **Neither side should need to know what encryption is.*
 ## Simplicity rules
 
 - **One main button per screen.** Everything else is secondary and visually quieter.
-- **Plain words**: "Ask for files", "Send files", "Download". Never "key pair", "KEM", "fragment" or
-  "ciphertext" on the main screens.
+- **Plain words**: "Share files", "Ask for files", "Send files", "Download". Never "key pair", "KEM",
+  "fragment" or "ciphertext" on the main screens.
+- **Share, never Send, for files that go out with a link**: nothing is sent to anyone (D71). "Send" is for
+  the person who answers a request.
 - **No algorithm picker.** Everyone gets the same strong setting.
 - **No setup**: no account, no install, no email.
-- **The browser remembers the requester's requests** on that device, so coming back just works. The
-  inbox link (the private link) opens them anywhere else.
+- **The browser remembers what was asked for and shared** on that device, so coming back just works. The
+  inbox link (the private link) opens an inbox anywhere else; shared files are deleted early only from the
+  browser that shared them.
 - Errors say what happened and what to do next, in one sentence.
 - Technical detail — algorithms, what the server sees, limits — lives on a "How it works" page.
 
-## The three screens
+## The screens
 
 Design B, chosen by the operator on 2026-12-18: a green column with the words on the left, the action on
 the right; on a phone the green part sits above the action.
 
+### The first page: Share files, and Ask for files
+
+- **Two tabs above the form** (D71, operator 2026-12-21): **Share files** on the left, open at `/`, and
+  **Ask for files** at `/ask`, so a link can open either one.
+- **The green column is the same for both.** At the top, large: **Post-quantum, end-to-end encryption**
+  (also on the pages that a request link and a share link open). Then *Share files. Ask for files. We can't
+  open them.*, one sentence on what the site does, and six promises (D63): Zero knowledge, Zero login, Zero
+  tracking, Zero installs, Zero leftovers, Zero cost, each with one line. Under them, what this browser
+  remembers: **Your shared files** and **Your inboxes**.
+- At the top of every page, **View source**, GitHub's mark linking to the code.
+
 ### 1. Ask for files (the requester)
 
-- At the top, large: **Post-quantum, end-to-end encryption** (also on screen 2). Beside it, six promises
-  (D63): Zero knowledge, Zero login, Zero tracking, Zero installs, Zero leftovers, Zero cost, each with
-  one line; and at the top of every page, **View source**, GitHub's mark linking to the code.
 - One button: **Create my links**, and under it: *You'll get a link to send, and a private link to your
   inbox.* Above it, always shown, **Options**:
   - a name ("Q4 receipts") and a short message, both optional;
@@ -89,15 +100,42 @@ the right; on a phone the green part sits above the action.
   now**.
 - On a phone, sendings over about 1 GB show a note suggesting a computer (`BROWSERS.md`).
 
+### 4. Share files (the sharer)
+
+- **Drop files or folders here**, as on screen 2, then **Options**, always shown: a name and a message,
+  both optional; **Password**, as on screen 1; **Link works for**: 10 minutes, 1 hour, 1 day or 3 days
+  (default 1 day); **Downloads per file**: 1, 5, 10 or no limit (default 10).
+- One button: **Encrypt and share 3 files**, and under it: *You'll get one link to share. Only you can
+  delete the files.* The upload shows what sending shows. Stopped, nothing is shared yet: **Encrypt and
+  share the rest** goes on, and **Start over** deletes what was uploaded.
+- Then **"Ready. Copy the link and share it."**, with what was chosen in one line. **Your link**, in full,
+  with, first, in red: *Anyone with this link can open the files.* **Copy link**, **Share** and **QR code**.
+  With a password, the warning names both, and the password is shown hidden, with **Copy password**. The
+  page asks before it is left until these are copied. Under it, **See or delete your files**; a window that
+  keeps nothing says instead that nobody can delete the files early.
+
+### 5. Shared files (anyone with the share link)
+
+- The sharer's name and message, in a marked box that says we don't know who wrote them, with **Report
+  these files**; when the files are deleted; and the password first, if there is one.
+- One row per file or folder, each with **Download** and the downloads left, if there is a limit. One
+  button: **Download all**, one .zip with its folders, or the file itself if there is one. Nothing here
+  deletes anything.
+
+### 6. Your shared files (the browser that shared them)
+
+- **Copy link**; one row per file or folder, with how often it was downloaded, and **Delete**; **Delete
+  everything now**. Any other browser says that only the one that shared the files can delete them.
+
 ### Frequently asked questions, and Report abuse
 
 - **Frequently asked questions** (`/faq`, linked by that name from every page): short answers in plain
-  words: why ask instead of send, what post-quantum and end-to-end mean, who can open the files, the
-  password, what we
-  can see, how long files are kept, the limits, a lost inbox link, trusting received files, whether it is
+  words: whether to share or ask, who can open shared files and delete them, what post-quantum and
+  end-to-end mean, who can open the files, the password, what we can see, how long files are kept, the limits, a lost inbox link, trusting received files, whether it is
   free and open source, and that no outside firm has checked it yet (D51), with links to the code and to
   its security policy.
-- **Report abuse** (`/report`), in every page's footer, and **Report this request** on every send page:
+- **Report abuse** (`/report`), in every page's footer, **Report this request** on every send page, and
+  **Report these files** on every page of shared files:
   the link, what's wrong (phishing or a scam, malware, copyright, something else), what happened (at
   least 15 characters, D50) and an email (optional). An inbox link is refused before anything is sent
   (D41).
@@ -106,21 +144,22 @@ the right; on a phone the green part sits above the action.
 
 ## Limits — enforced server-side (L7)
 
-The requester may choose less than each maximum (screen 1, Options).
+Whoever makes the link may choose less where there is a choice (Options).
 
-| limit | maximum |
-|---|---|
-| total size per request | 5 GB |
-| files per request | 50 |
-| how long the link works | 3 days; the shortest choice is 10 minutes |
-| how long a file is kept after it arrives | the same as the link |
-| downloads per file | 5 |
-| requests created per IP per day | 20 |
-| calls a minute per IP | 10 new requests, 120 files started, 5 reports, 600 calls in all (D48) |
+| limit | asking, at most | sharing, at most (D71) |
+|---|---|---|
+| total size per link | 5 GB | 1 GB, no choice |
+| files per link | 50 | 20, no choice |
+| how long the link works | 3 days; the shortest choice is 10 minutes | the same |
+| how long a file is kept | the same time, from when it arrives | until the link ends |
+| downloads per file | 5 | no limit |
+| links made per IP per day | 20 | 5 |
 
-**A clock per file** (D32). The link stops taking files when its time is up; each file is kept for the
+Calls a minute per IP: 10 new links, 120 files started, 5 reports, 600 calls in all (D48).
+
+**A clock per file, when asking** (D32). The link stops taking files when its time is up; each file is kept for the
 same time after it arrives, so a file sent late is not deleted moments later. "Your inbox" shows each
-sending's time left.
+sending's time left. **One clock for a share**: it starts when the last file has arrived (D71).
 
 ## What it may say, and what it must never say
 
@@ -129,12 +168,16 @@ sending's time left.
 - "Post-quantum: ML-KEM-768 with X25519 (hybrid)."
 - On an instance deployed to Cloudflare by `scripts/deploy.ts` only: "Connections to this site and its storage
   also use post-quantum key exchange when your browser supports it" (D61, checked after every deploy).
-- "Files are deleted 3 days after they arrive" (or the time chosen), "or sooner if you delete them."
-- The first page's promises (D63): "Zero knowledge: We can't open your files. Only you can." "Zero login:
+- "Files are deleted 3 days after they arrive" (or the time chosen), "or sooner if you delete them." For
+  shared files: "deleted when the link ends."
+- "Only you can open them", about files someone asked for only. About shared files: "Anyone with this link
+  can open the files."
+- The first page's promises (D63), true of both tabs (D71): "Zero knowledge: We can't open your files. Only
+  someone with the right link can." "Zero login:
   No account, no sign-up. Just a link." "Zero tracking: No ads, no trackers, no cookies that follow you."
   (no cookies at all, seen 2026-12-19 on the first page and the check page in three browsers; the bot
-  check is Cloudflare's, named on the privacy page). "Zero installs: Nothing to download, for you or the
-  sender." "Zero leftovers: Files delete themselves after the time you choose." (C6: within minutes.)
+  check is Cloudflare's, named on the privacy page). "Zero installs: Nothing to download, for you or
+  for them." "Zero leftovers: Files delete themselves after the time you choose." (C6: within minutes.)
   "Zero cost: Free and open source."
 
 **Must never say:** "military grade", "certified", "compliant", "FIPS validated", "government approved",
@@ -145,14 +188,13 @@ requests, files, bytes and downloads per day to run the service and stop abuse, 
 address, file name or content; to limit how many requests one connection makes in a day, it keeps a
 coded form of the IP address until the day ends, then deletes it; a copy of each abuse report goes to the
 people who run the site, who keep it as long as they need to deal with the abuse; anyone
-with the request link can send files; the requester cannot verify who sent them; a compromised website
+with the request link can send files; the requester cannot verify who sent them; anyone with a share link
+can open its files; a compromised website
 could serve altered code (`THREAT-MODEL.md`).
 
 ## Out of scope for v1
 
 - Accounts and teams.
-- **"Send a file" mode** (sender-first). Maybe later: a link plus an optional password, labelled
-  "quantum-safe", never "post-quantum", because there is no key exchange.
 - Previews. Virus scanning, which is impossible on end-to-end encrypted
   files. Mobile apps. Email notifications.
 

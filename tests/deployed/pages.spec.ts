@@ -46,23 +46,25 @@ test("the page is ours alone, and loads again from the browser's cache", async (
     .update(scripts.at(-1)?.[2] ?? "")
     .digest("base64");
   expect(html).toContain(`script-src 'sha384-${hash}';`);
-  for (const path of ["/how", "/terms", "/privacy", "/"]) {
+  for (const path of ["/ask", "/how", "/terms", "/privacy", "/"]) {
     await page.goto(`${origin}${path}`);
     await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
   }
   expect(said).toEqual([]);
 });
 
-// Seen failing on 2026-12-19 against a local server whose link pages lacked the header.
+// Seen failing on 2026-12-19 against a local server whose link pages lacked the header, and on 2026-12-22
+// against one whose share links' pages did.
 test("search engines are told not to list a link's page, and may list the others", async ({
   request,
 }) => {
   const id = "AbCdEfGhIjKlMnOpQrSt_-";
-  for (const path of [`/r/${id}`, `/o/${id}`, "/", "/how"]) {
+  const links = ["r", "o", "s", "m"].map((kind) => `/${kind}/${id}`);
+  for (const path of [...links, "/", "/ask", "/how"]) {
     const reply = await request.get(`${origin}${path}`, { headers: access });
     expect(reply.status(), path).toBe(200);
     expect(reply.headers()["x-robots-tag"], path).toBe(
-      path.startsWith("/r/") || path.startsWith("/o/") ? "noindex" : undefined,
+      links.includes(path) ? "noindex" : undefined,
     );
   }
 });

@@ -4,7 +4,8 @@
 // Seen failing on 2026-12-18 with "military grade" added to how.ts and the app rebuilt. On 2026-12-19,
 // with "Zero knowledge" added to how.ts as well, and, separately, with the first page's line under it
 // changed to "We see nothing.". On 2026-12-19, "what search engines are told": with "certified" added
-// to the FAQ's description in build.ts, and with "anonymous" added to llms.txt's summary.
+// to the FAQ's description in build.ts, and with "anonymous" added to llms.txt's summary. On 2026-12-22,
+// with the line under "Zero knowledge" changed for sharing (D71) before this test was.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -85,6 +86,6 @@ test('the app says "Zero knowledge" once, about the files only (D63)', () => {
   assert.equal(said, 1, `the app says "zero knowledge" ${String(said)} times`);
   assert.match(
     built,
-    /zero knowledge["'`],\s*["'`]we can't open your files\. only you can\./,
+    /zero knowledge["'`],\s*["'`]we can't open your files\. only someone with the right link can\./,
   );
 });

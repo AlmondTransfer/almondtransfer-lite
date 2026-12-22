@@ -37,7 +37,7 @@
 | C10 | With a password, the private link alone cannot list, download or delete, and the password never reaches the server (FORMAT.md §1a) | Open the inbox with the link and a wrong password, and with none; the server refuses each. Record every request while opening with the right one: none contains the password. Paired positive: the right password lists and downloads, and the recording holds the owner token. Built: `packages/client/test/client.test.ts`, `tests/browser/app.spec.ts` |
 | C11 | The bot check's script never runs on the app's origin, and its token is needed and checked by the server (D43, D54) | In real browsers: the check frame reads the app's storage and page, and is refused (SecurityError); the app ignores tokens posted by any other window or origin; a failing check tells the person and sends nothing. On the server: a missing, failing, overlong or wrong-hostname token is refused for asking, the first file of a delivery and reporting, and an instance without the check refuses a token; siteverify is sent only the secret and the token. Paired positives: the frame is at the check origin and the inbox is in the app's storage; the right token passes each call, through Cloudflare's own siteverify with its test keys. Built: `packages/server/test/human.test.ts`, `tests/browser/human.spec.ts`, `tests/deployed/check.spec.ts` |
 | C12 | On an instance deployed by `scripts/deploy.ts`, the pages, the check page and the bucket take post-quantum key exchange in TLS (X25519MLKEM768), and How it works says so only on such an instance (D61) | Offer each host that group alone and expect it chosen. Paired control: a group the host does not take is refused. How it works shows the line in the build that asks for it and not in the plain build, which the Docker image uses. Built: `tests/deployed/tls.spec.ts`, `tests/browser/human.spec.ts` |
-| C13 | A share link opens files and changes nothing; the sharer's manage token changes them and opens nothing (FORMAT.md §1b, D71) | Call the API with every value the link's secret gives, in either token's place: adding, finishing, removing and deleting are each refused. Paired positive: the manage token does each. The manage token cannot list or download; paired positive: the link's token can. Record every call while sharing and opening: no secret, password or identity. Built: `packages/server/test/shares.test.ts`, `packages/client/test/client.test.ts` |
+| C13 | A share link opens files and changes nothing; the sharer's manage token changes them and opens nothing (FORMAT.md §1b, D71) | Call the API with every value the link's secret gives, in either token's place: adding, finishing, removing and deleting are each refused. Paired positive: the manage token does each. The manage token cannot list or download; paired positive: the link's token can. Record every call while sharing and opening: no secret, password or identity. Built: `packages/server/test/shares.test.ts`, `packages/client/test/client.test.ts`, `tests/browser/share.spec.ts` |
 
 ## Limits — said plainly in the product, never hidden
 
@@ -46,8 +46,9 @@
   runs only the script whose hash the page names, no third-party scripts (L5). A verifying CLI or browser
   extension can come later.
 - **Metadata is visible to us**: sizes, counts, timing and IP addresses. "Zero-knowledge" is never claimed
-  about metadata. The first page's "Zero knowledge", with "We can't open your files. Only you can." under
-  it, is about the files and their names only (operator, 2026-12-19; D63); How it works says what we see.
+  about metadata. The first page's "Zero knowledge", with "We can't open your files. Only someone with the
+  right link can." under it, is about the files and their names only (operator, 2026-12-19; D63, D71); How it
+  works says what we see.
 - **Anyone with the request link can send files**, and the requester cannot verify which link holder sent
   them. The server alone cannot add files (C9), but it could hide files or regroup them into other
   sendings: which files arrived together is metadata it holds.

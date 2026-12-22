@@ -1,12 +1,18 @@
 # Almond Transfer Lite
 
-Ask anyone for files and receive them end-to-end encrypted, with post-quantum cryptography. No accounts,
-nothing to install.
+Share files with one link, or ask anyone for theirs, end-to-end encrypted with post-quantum cryptography.
+No accounts, nothing to install.
 
 > **Status: live** at [almondtransfer.app](https://almondtransfer.app), and as an image to
 > [host yourself](docs/SELF-HOSTING.md). No outside firm has reviewed it yet.
 
 ## How it works
+
+**Share files.** You choose files, and your browser encrypts them before they are uploaded. You get one
+link, which holds the key and opens them. It can't add or delete anything: only your browser can. The files
+are deleted when the link ends.
+
+**Ask for files.** The files come to you, and only you can open them:
 
 1. You click **Ask for files**. Your browser creates a key pair: ML-KEM-768 with X25519 (hybrid).
 2. You share the request link. Anyone with it can send you files.

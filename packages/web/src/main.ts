@@ -8,9 +8,12 @@ import { howPage } from "./how.ts";
 import { inboxPage } from "./inbox.ts";
 import { page } from "./layout.ts";
 import { privacyPage, termsPage } from "./legal.ts";
+import { managePage } from "./manage.ts";
 import { operator } from "./operator.ts";
 import { reportPage } from "./report.ts";
 import { sendPage } from "./send.ts";
+import { sharePage } from "./share.ts";
+import { sharedPage } from "./shared.ts";
 
 const api = apiAt("");
 const path = location.pathname;
@@ -21,18 +24,20 @@ addEventListener("hashchange", () => {
   location.reload();
 });
 
-const link = /^\/([ro])\/([A-Za-z0-9_-]{22})$/.exec(path);
+const [, kind, id = ""] = /^\/([rosm])\/([A-Za-z0-9_-]{22})$/.exec(path) ?? [];
 
 async function route(): Promise<void> {
-  if (path === "/") askPage(api);
+  if (path === "/") sharePage(api);
+  else if (path === "/ask") askPage(api);
   else if (path === "/how") howPage();
   else if (path === "/faq") faqPage();
   else if (path === "/report") reportPage(api, fragment);
   else if (path === "/terms" && operator) termsPage(operator);
   else if (path === "/privacy" && operator) privacyPage(operator);
-  else if (link?.[1] === "r" && link[2]) await sendPage(api, link[2], fragment);
-  else if (link?.[1] === "o" && link[2])
-    await inboxPage(api, link[2], fragment);
+  else if (kind === "r") await sendPage(api, id, fragment);
+  else if (kind === "o") await inboxPage(api, id, fragment);
+  else if (kind === "s") await sharedPage(api, id, fragment);
+  else if (kind === "m") await managePage(api, id);
   else
     page({
       title: "Not found",
@@ -46,7 +51,7 @@ async function route(): Promise<void> {
         h(
           "p",
           { class: "note" },
-          h("a", { attrs: { href: "/" } }, "Ask for files"),
+          h("a", { attrs: { href: "/" } }, "Back to the start"),
         ),
       ],
     });

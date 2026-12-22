@@ -2,7 +2,12 @@
 // origin. Playwright serves the page itself, inside the browser, at <origin>/deployed-test/: nothing is
 // added to the instance. The page's requests are real: its API calls go to the instance's Worker, and its
 // uploads and downloads to the instance's bucket, which judges them by this origin as it will the app's.
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 import { build } from "esbuild";
 import type {
   TransferOptions,
@@ -47,17 +52,20 @@ export const access: Record<string, string> =
         "CF-Access-Client-Secret": setting("DEPLOYED_ACCESS_SECRET"),
       };
 
+/** Lets the requests of a page, or of all of a browser's pages, into a private instance. */
+export async function letIn(from: Page | BrowserContext): Promise<void> {
+  if (accessId === undefined) return;
+  await from.route(
+    (url) => url.origin === origin,
+    (route) =>
+      route.fallback({ headers: { ...route.request().headers(), ...access } }),
+  );
+}
+
 /** Playwright's test, with each page's requests to the instance carrying the service token. */
 export const test = base.extend({
   page: async ({ page }, use) => {
-    if (accessId !== undefined)
-      await page.route(
-        (url) => url.origin === origin,
-        (route) =>
-          route.fallback({
-            headers: { ...route.request().headers(), ...access },
-          }),
-      );
+    await letIn(page);
     await use(page);
   },
 });

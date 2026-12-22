@@ -2,10 +2,11 @@
 //
 // Seen failing on 2026-12-18: with the inbox-link check removed (an /o/ link was then refused only as
 // "not a request link", and its secret never parsed: the test checks the exact refusal); and with
-// another site's links accepted.
+// another site's links accepted. On 2026-12-22, for a share's link: with its secret given as the key, and
+// with a password's link read as one without.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { toBase64url } from "@almondtransfer-lite/crypto";
+import { requesterKeys, toBase64url } from "@almondtransfer-lite/crypto";
 import { fit, readReportedLink } from "../src/reporting.ts";
 
 // Made from fixed bytes, so nobody mistakes them for real ones.
@@ -27,6 +28,19 @@ test("a request link gives its id, and its key when it has one", () => {
   });
 });
 
+test("a share's link gives its id and the key of its name and message, never its secret", () => {
+  const full = readReportedLink(`${origin}/s/${id}#${key}`, origin);
+  assert.ok("id" in full && full.key);
+  assert.equal(full.id, id);
+  assert.deepEqual(full.key, requesterKeys(new Uint8Array(32).fill(2)).linkKey);
+  // With a password, or a damaged key, the report goes without its name and message.
+  for (const fragment of [`#p.${key}`, "#abc", ""])
+    assert.deepEqual(readReportedLink(`${origin}/s/${id}${fragment}`, origin), {
+      id,
+      key: undefined,
+    });
+});
+
 test("an inbox link, another site's link, or something else is refused", () => {
   const inbox = readReportedLink(`${origin}/o/${id}#${key}`, origin);
   assert.ok("error" in inbox);
@@ -34,8 +48,9 @@ test("an inbox link, another site's link, or something else is refused", () => {
   for (const [text, start] of [
     [`https://example.com/r/${id}#${key}`, "That link isn't from this site."],
     [`http://almondtransfer.app/r/${id}`, "That link isn't from this site."],
-    [`${origin}/how`, "That isn't a request link."],
-    [`${origin}/r/${id}x`, "That isn't a request link."],
+    [`${origin}/how`, "That isn't a link to files or a request."],
+    [`${origin}/r/${id}x`, "That isn't a link to files or a request."],
+    [`${origin}/m/${id}`, "That isn't a link to files or a request."],
     [" ", "Paste the link you were sent."],
     ["https://", "That isn't a link."],
   ] as const) {

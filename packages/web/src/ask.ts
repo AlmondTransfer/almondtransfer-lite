@@ -1,4 +1,4 @@
-// Screen 1 (PRODUCT.md): ask for files, then the two links.
+// Ask for files (PRODUCT.md, screen 1), then the two links.
 import {
   createRequest,
   privateLink,
@@ -17,13 +17,13 @@ import {
   noteFields,
   optionsBox,
 } from "./form.ts";
+import { homePage } from "./home.ts";
 import { armHumanCheck, humanToken } from "./human.ts";
-import { button, copy, page, pqMark, status } from "./layout.ts";
+import { button, copy, page, status } from "./layout.ts";
 import { holdPage } from "./leave.ts";
 import { passwordShown, qrCode, shareSheet } from "./links.ts";
 import { passwordSection } from "./password.ts";
-import { sourceUrl } from "./product.ts";
-import { encodeSecret, saveInbox, savedInboxes } from "./store.ts";
+import { encodeSecret, inboxes } from "./store.ts";
 import { codeOf, plural, problem, size, timeLeft } from "./words.ts";
 
 const plan = defaultPlan;
@@ -163,7 +163,7 @@ export function askPage(api: Api): void {
       said.textContent = problem(codeOf(error));
       return;
     }
-    saveInbox({
+    inboxes.save({
       id: created.requestId,
       secret: encodeSecret(created.secret),
       ...(created.password && {
@@ -181,90 +181,10 @@ export function askPage(api: Api): void {
     readyPage(created, choice, chosenPassword);
   }
 
-  const saved = savedInboxes();
-  page({
-    // The tab's words, and the first page's title in search results (D67).
-    title: "Ask for files securely, with post-quantum encryption",
-    side: [
-      pqMark(),
-      h(
-        "h1",
-        { class: "title" },
-        h("span", { class: "title-line" }, "Ask for files."),
-        " ",
-        h("span", { class: "title-line" }, "Only you can open them."),
-      ),
-      h(
-        "p",
-        { class: "lede" },
-        "Send a link to anyone. They upload files or whole folders, encrypted on their device first.",
-      ),
-    ],
-    extra: [
-      // What the code makes true (PRODUCT.md, "What it may say"; D63).
-      h(
-        "dl",
-        { class: "zero" },
-        zero("Zero knowledge", "We can't open your files. Only you can."),
-        zero("Zero login", "No account, no sign-up. Just a link."),
-        zero(
-          "Zero tracking",
-          "No ads, no trackers, no cookies that follow you.",
-        ),
-        zero("Zero installs", "Nothing to download, for you or the sender."),
-        zero(
-          "Zero leftovers",
-          "Files delete themselves after the time you choose.",
-        ),
-        zero(
-          "Zero cost",
-          "Free and ",
-          h(
-            "a",
-            {
-              attrs: {
-                href: sourceUrl,
-                target: "_blank",
-                rel: "noopener noreferrer",
-              },
-            },
-            "open source",
-          ),
-          ".",
-        ),
-      ),
-      saved.length > 0 &&
-        h(
-          "nav",
-          {
-            class: "saved",
-            attrs: { "aria-label": "Your inboxes on this browser" },
-          },
-          h("p", { class: "eyebrow is-quiet" }, "Your inboxes on this browser"),
-          h(
-            "ul",
-            {},
-            ...saved.map((inbox) =>
-              h(
-                "li",
-                {},
-                h(
-                  "a",
-                  { attrs: { href: `/o/${inbox.id}` } },
-                  inbox.name || "Unnamed request",
-                ),
-              ),
-            ),
-          ),
-        ),
-    ],
-    main: [form],
-  });
+  homePage("/ask", "Ask for files securely, with post-quantum encryption", [
+    form,
+  ]);
 }
-
-/** One of the promises on the first page: a title, and a line under it. */
-const zero = (title: string, ...line: (string | HTMLElement)[]) =>
-  h("div", {}, h("dt", {}, title), h("dd", {}, ...line));
 
 function readyPage(
   created: CreatedRequest,
@@ -484,7 +404,7 @@ function readyPage(
       { class: "more" },
       h(
         "a",
-        { class: "btn-quiet", attrs: { href: "/" } },
+        { class: "btn-quiet", attrs: { href: "/ask" } },
         "Ask for more files",
       ),
     ),

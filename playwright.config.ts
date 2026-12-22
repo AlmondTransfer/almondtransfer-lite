@@ -19,6 +19,7 @@ const settings = {
   // tests check them (packages/server/test/rate.test.ts).
   PLAN: JSON.stringify({
     requestsPerVisitorPerDay: 1_000_000,
+    sharesPerVisitorPerDay: 1_000_000,
     rates: {
       api: 1_000_000,
       ask: 1_000_000,

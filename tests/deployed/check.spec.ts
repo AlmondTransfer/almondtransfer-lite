@@ -118,7 +118,7 @@ test("the app's page starts the check in its frame, and asks with its token", as
         (JSON.parse(sent.postData() ?? "{}") as { check?: unknown }).check,
       );
   });
-  await page.goto(`${origin}/`);
+  await page.goto(`${origin}/ask`);
   await page.locator("#name").click(); // the first click starts the check
   if (checkOrigin === undefined) {
     await page.waitForTimeout(2000);

@@ -7,7 +7,8 @@
 // Seen failing on 2026-12-19: with the prerendered pages left out of the hosted-like build (no words
 // before the script); with How it works' drawn file holding the first page's words (not the same words
 // after); with a link's page answered from the first page's file (pageFile giving /index); and with
-// the manifest naming a 512-pixel icon by the 192-pixel file.
+// the manifest naming a 512-pixel icon by the 192-pixel file. On 2026-12-22, in Chromium, with a share's
+// page answered from the first page's file.
 import { expect, test, type Page } from "@playwright/test";
 import { SITE_PAGES } from "../../packages/web/build.ts";
 
@@ -60,7 +61,13 @@ test("each page anyone may land on carries its words, title and address before a
     expect(before, site.path).toBe(after);
     expect(raw).toContain(`<title>${await page.title()}</title>`);
   }
-  for (const path of [`/r/${ID}`, `/o/${ID}`, "/report"]) {
+  for (const path of [
+    `/r/${ID}`,
+    `/o/${ID}`,
+    `/s/${ID}`,
+    `/m/${ID}`,
+    "/report",
+  ]) {
     const raw = await (await request.get(`${CHECKED}${path}`)).text();
     expect(await wordsIn(blank, raw), path).toBe("");
     expect(raw, path).not.toContain('rel="canonical"');

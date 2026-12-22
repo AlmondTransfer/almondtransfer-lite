@@ -9,7 +9,7 @@ services:
     environment:
       APP_ADDRESS: https://localhost:8443
       FILES_ADDRESS: https://localhost:8444
-      PLAN: '{"requestsPerVisitorPerDay":1000}'
+      PLAN: '{"requestsPerVisitorPerDay":1000,"sharesPerVisitorPerDay":1000}'
     ports: !override
       - "127.0.0.1:8443:8443"
       - "127.0.0.1:8444:8444"

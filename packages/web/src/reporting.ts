@@ -1,12 +1,14 @@
 // Reading the link someone reports (D41). An inbox link is refused here, in the browser: it opens the
-// files, and must never be sent anywhere. A request link's key stays in the browser too: it is used
-// only to read the request's name and message.
-import { fromBase64url } from "@almondtransfer-lite/crypto";
+// files, and must never be sent anywhere. The key in a request link or a share link stays in the browser
+// too: it is used only to read the name and message.
+import { readPrivateFragment } from "@almondtransfer-lite/client";
+import { fromBase64url, requesterKeys } from "@almondtransfer-lite/crypto";
 
 export type ReportedLink =
   { id: string; key: Uint8Array | undefined } | { error: string };
 
 export function readReportedLink(text: string, origin: string): ReportedLink {
+  const starts = `Ours start with ${origin}/s/ or ${origin}/r/`;
   const trimmed = text.trim();
   if (trimmed === "") return { error: "Paste the link you were sent." };
   let url: URL;
@@ -15,27 +17,42 @@ export function readReportedLink(text: string, origin: string): ReportedLink {
       /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
     );
   } catch {
-    return { error: `That isn't a link. It starts with ${origin}/r/` };
+    return { error: `That isn't a link. ${starts}` };
   }
   if (url.origin !== origin)
     return {
-      error: `That link isn't from this site. Ours start with ${origin}/r/`,
+      error: `That link isn't from this site. ${starts}`,
     };
   if (/^\/o\/[A-Za-z0-9_-]{22}$/.test(url.pathname))
     return {
       error:
-        "That is an inbox link: it opens someone's files, so it isn't sent. Report the link used to send files, with /r/ in it.",
+        "That is an inbox link: it opens someone's files, so it isn't sent. Report the link you were given, with /r/ or /s/ in it.",
     };
-  const id = /^\/r\/([A-Za-z0-9_-]{22})$/.exec(url.pathname)?.[1];
+  const [, kind, id] =
+    /^\/([rs])\/([A-Za-z0-9_-]{22})$/.exec(url.pathname) ?? [];
   if (!id)
-    return { error: `That isn't a request link. It starts with ${origin}/r/` };
+    return { error: `That isn't a link to files or a request. ${starts}` };
   try {
+    const fragment = url.hash.slice(1);
     return {
       id,
-      key: url.hash === "" ? undefined : fromBase64url(url.hash.slice(1), 32),
+      key: kind === "r" ? fromBase64url(fragment, 32) : keyOfShare(fragment),
     };
   } catch {
     return { id, key: undefined };
+  }
+}
+
+/** The key that reads a share's name and message. None with a password: it is not asked for here. */
+function keyOfShare(fragment: string): Uint8Array | undefined {
+  const { secret, password } = readPrivateFragment(fragment);
+  try {
+    if (password) return undefined;
+    const { linkKey, ownerToken } = requesterKeys(secret);
+    ownerToken.fill(0);
+    return linkKey;
+  } finally {
+    secret.fill(0);
   }
 }
 

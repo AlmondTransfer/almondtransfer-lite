@@ -52,7 +52,7 @@ export async function sendPage(
   } finally {
     key.fill(0);
   }
-  if (!request.open) {
+  if (request.share || !request.open) {
     notice("This request is closed", problem("closed"));
     return;
   }

@@ -41,7 +41,7 @@ function field(id: string, label: string, note: string, input: Element) {
   );
 }
 
-/** `from` is a request's id, from its send page's "Report this request". */
+/** `from` is what the page of the link reported gave: a request's id, or "s/" and a share's. */
 export function reportPage(api: Api, from: string): void {
   armHumanCheck();
   const linkInput = h("input", {
@@ -51,12 +51,13 @@ export function reportPage(api: Api, from: string): void {
       type: "text",
       autocomplete: "off",
       spellcheck: "false",
-      placeholder: `${location.origin}/r/…`,
+      placeholder: `${location.origin}/s/…`,
     },
   });
-  if (/^[A-Za-z0-9_-]{22}$/.test(from)) {
-    const key = rememberedLinkKey(from);
-    linkInput.value = `${location.origin}/r/${from}${key ? `#${key}` : ""}`;
+  const [, share, id] = /^(s\/)?([A-Za-z0-9_-]{22})$/.exec(from) ?? [];
+  if (id) {
+    const key = rememberedLinkKey(id);
+    linkInput.value = `${location.origin}/${share ?? "r/"}${id}${key ? `#${key}` : ""}`;
   }
   const details = h("textarea", {
     class: "input",
@@ -128,7 +129,7 @@ export function reportPage(api: Api, from: string): void {
     h(
       "p",
       { class: "note" },
-      "We also see the request's name and message, which your browser reads from the link. We can't see any files.",
+      "We also see the name and message that came with the link, which your browser reads from it. We can't see any files.",
     ),
     submit,
     said,

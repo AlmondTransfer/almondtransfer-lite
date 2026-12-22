@@ -313,6 +313,7 @@ test("the instance's files: robots.txt lets every page be read, the sitemap and 
     );
   const all = [
     "https://example.app/",
+    "https://example.app/ask",
     "https://example.app/how",
     "https://example.app/faq",
     "https://example.app/terms",
@@ -321,7 +322,7 @@ test("the instance's files: robots.txt lets every page be read, the sitemap and 
   assert.deepEqual(locs(sitemapFor("https://example.app", true, now)), all);
   assert.deepEqual(
     locs(sitemapFor("https://example.app", false, now)),
-    all.slice(0, 3),
+    all.slice(0, 4),
   );
   assert.ok(
     llmsTxtFor("https://example.app", true).startsWith(
@@ -335,7 +336,7 @@ test("the instance's files: robots.txt lets every page be read, the sitemap and 
   );
   assert.ok(
     llmsTxtFor("https://example.app", false).includes(
-      "(https://example.app/how)",
+      "(https://example.app/ask)",
     ),
   ); // positive control
   assert.ok(!llmsTxtFor("https://example.app", false).includes("/terms"));

@@ -53,7 +53,7 @@ h1{margin-top:34px;font:400 76px/1.06 "Source Serif 4";color:#F8F7F2;letter-spac
 .foot{font:600 24px Inter;color:#AEC9B8}
 </style>
 <div class="logo"><span class="almond">Almond<sup>™</sup></span><span class="transfer">TRANSFER</span><span class="lite">Lite</span></div>
-<div><div class="badge">Post-quantum, end-to-end encryption</div><h1>Ask for files.<br>Only you can open them.</h1></div>
+<div><div class="badge">Post-quantum, end-to-end encryption</div><h1>Share files. Ask for files.<br>We can't open them.</h1></div>
 <div class="foot">Free · Open source · No account</div>`;
 
 const svgPage = (svg: string, size: number) =>

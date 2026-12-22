@@ -74,7 +74,7 @@ export function problem(code: string): string {
     case "not-found":
       return "This link doesn't work any more. Ask for a new one.";
     case "expired":
-      return "This request has ended. Ask for a new link.";
+      return "This link has ended. Ask for a new one.";
     case "closed":
       return "This request isn't taking files any more.";
     case "too-many-files":
@@ -83,15 +83,19 @@ export function problem(code: string): string {
       return "This request can't take that much. Choose less.";
     case "link-mismatch":
     case "unknown-format":
-      return "This link doesn't match its request, so nothing was sent. Ask for a new link.";
+      return "This link doesn't match what our server holds, so it wasn't used. Ask for a new one.";
     case "too-many-tries":
       return "Too many tries from your connection. Please wait a minute and try again.";
     case "too-many-today":
-      return "You've asked for files many times today. Please try again tomorrow.";
+      return "You've made many links today. Please try again tomorrow.";
     case "busy":
       return "Almond Transfer Lite is busy right now. Please try again later.";
+    case "sharing-off":
+      return "Sharing is turned off on this site for now. You can still ask for files.";
+    case "nothing-shared":
+      return "No file was uploaded. Try again.";
     case "too-many-reports":
-      return "This request has been reported many times already. Thank you.";
+      return "This link has been reported many times already. Thank you.";
     case "bad-link":
       return "This link is incomplete. Ask for the whole link.";
     case "bad-name":
@@ -99,7 +103,7 @@ export function problem(code: string): string {
     case "no-downloads-left":
       return "There are no downloads left for these files.";
     case "forbidden":
-      return "This inbox link doesn't work. Check that you have the whole link.";
+      return "This link doesn't work. Check that you have the whole link.";
     case "no-space":
       return "There isn't enough free space in this browser to save that. Try a computer with more space.";
     case "update-browser":
@@ -107,7 +111,7 @@ export function problem(code: string): string {
     case "cannot-save":
       return "This browser can't save files here. Try another browser, or a normal (not private) window.";
     case "no-storage":
-      return "Downloads don't work in this window. If it's a private window, open your inbox link in a normal one.";
+      return "Downloads don't work in this window. If it's a private window, open your link in a normal one.";
     case "human-check-failed":
       return "We couldn't check that you're a person. Reload the page and try again.";
     case "human-check-unavailable":

@@ -10,7 +10,7 @@ import { sourceUrl } from "./product.ts";
 import { timeLeft } from "./words.ts";
 
 const plan = defaultPlan;
-const UPDATED = "December 18, 2026";
+const UPDATED = "December 22, 2026";
 
 const section = (title: string, ...body: Child[]) =>
   h("section", { class: "how legal" }, h("h2", {}, title), ...body);
@@ -39,16 +39,17 @@ export function termsPage(operator: Operator): void {
     section(
       "The service",
       p(
-        `Almond Transfer Lite lets you ask anyone for files with one link. Files are encrypted on the sender's device, and only you can open them. It's free and needs no account. It's run by ${operator.name} ("we"). By using it, you agree to these terms.`,
+        `Almond Transfer Lite lets you share files with one link, and ask anyone for files. Files are encrypted on the device they leave. We can't open them. It's free and needs no account. It's run by ${operator.name} ("we"). By using it, you agree to these terms.`,
       ),
     ),
     section(
       "Your files and links",
       list(
         "Only send files you have the right to share.",
+        "Anyone with a link to files you shared, and the password if you set one, can open them and pass the link on. You're responsible for what you share and whom you give the link to.",
         "Keep your inbox link private, and your password if you set one. Anyone who has them can open your files. We can't recover them, and without them nobody can open the files, including us.",
-        "Anyone with your link to share can send you files. Only open files you trust.",
-        `Files are deleted when their time runs out, at most ${longest} after they arrive. Keep your own copies. This isn't a backup service.`,
+        "When you ask for files, anyone with your link to share can send you some. Only open files you trust.",
+        `Files are deleted when their time runs out: those you share when the link ends, at most ${longest} after you share them, and those sent to you at most ${longest} after they arrive. Keep your own copies. This isn't a backup service.`,
       ),
     ),
     section(
@@ -57,7 +58,7 @@ export function termsPage(operator: Operator): void {
         "break the law, or help anyone else break it;",
         "share sexual material involving minors, in any form;",
         "send malware, or anything meant to harm or break into devices or accounts;",
-        "deceive people, for example with a request that pretends to come from a bank, a government or anyone you're not;",
+        "deceive people, for example with a link that pretends to come from a bank, a government or anyone you're not;",
         "share material that infringes copyright or other rights;",
         "harass, threaten or spam anyone;",
         "overload or attack the service, or get around its limits, for example with bots.",
@@ -118,7 +119,7 @@ export function privacyPage(operator: Operator): void {
     section(
       "In short",
       p(
-        `We can't open your files or read their names. No accounts, no ads, no tracking scripts, no cookies. We keep a few details about each request, such as sizes and times, for ${rows} after it ends.`,
+        `We can't open your files or read their names. No accounts, no ads, no tracking scripts, no cookies. We keep a few details about each link, such as sizes and times, for ${rows} after it ends.`,
       ),
     ),
     section(
@@ -132,23 +133,23 @@ export function privacyPage(operator: Operator): void {
     section(
       "What we can't see",
       p(
-        "Files, their names, and each request's name and message are encrypted on your device before they're sent. The keys stay in your links and your browser. We can't read your files, so we can't show them to anyone.",
+        "Files, their names, and the name and message you give a link are encrypted on your device before they're sent. The keys stay in your links and your browser. We can't read your files, so we can't show them to anyone.",
       ),
     ),
     section(
       "What we keep",
       list(
-        `About each request: when it was made and when it ends, its limits, and how many files arrived, their sizes and how often they were downloaded. We keep this until ${rows} after the request ends or is deleted.`,
-        `Encrypted files: until their time runs out, at most ${longest} after they arrive, or until you delete them. They leave our storage within minutes after that.`,
-        "Daily counts of requests, files, bytes and downloads, to run the service and stop abuse. They hold no IP address, file name or content.",
-        "A coded form of your IP address, to limit how many requests one connection makes in a day. It's deleted when the day ends.",
-        `Abuse reports: what the reporter wrote, their email if they gave one, which request, and its name and message as their browser read them. We keep them ${String(plan.keepReportsDays)} days. A copy is emailed to us, and we keep it as long as we need to deal with the abuse.`,
+        `About each link to share or ask for files: when it was made and when it ends, its limits, and how many files arrived, their sizes and how often they were downloaded. We keep this until ${rows} after it ends or is deleted.`,
+        `Encrypted files: until their time runs out, at most ${longest} after they arrive or are shared, or until you delete them. Files whose upload was never finished: at most a day. They leave our storage within minutes after that.`,
+        "Daily counts of links, files, bytes and downloads, to run the service and stop abuse. They hold no IP address, file name or content.",
+        "A coded form of your IP address, to limit how many links one connection makes in a day. It's deleted when the day ends.",
+        `Abuse reports: what the reporter wrote, their email if they gave one, which link, and its name and message as their browser read them. We keep them ${String(plan.keepReportsDays)} days. A copy is emailed to us, and we keep it as long as we need to deal with the abuse.`,
       ),
     ),
     section(
       "What your browser keeps",
       p(
-        "Your browser keeps your inbox's key, so the inbox opens by itself on that device until its files' last possible deletion. When you send files, it keeps the link's key until you close the tab. This stays on your device. It isn't a cookie, and we don't read it. Clearing this site's data removes it.",
+        "Your browser keeps your inbox's key, so the inbox opens by itself on that device until its files' last possible deletion. When you share files, it keeps the link's key and the one that deletes them until the link ends. When you open someone else's link, it keeps that link's key until you close the tab. This stays on your device. It isn't a cookie, and we don't read it. Clearing this site's data removes it.",
       ),
     ),
     section(
@@ -170,7 +171,7 @@ export function privacyPage(operator: Operator): void {
           h(
             "li",
             {},
-            "Cloudflare's bot check (Turnstile) runs in a separate frame when you ask for files, send them or report a link, to check that you're a person. Cloudflare sees your IP address and details of your browser. It uses them to detect bots and to improve its check, under ",
+            "Cloudflare's bot check (Turnstile) runs in a separate frame when you share files, ask for them, send them or report a link, to check that you're a person. Cloudflare sees your IP address and details of your browser. It uses them to detect bots and to improve its check, under ",
             link(
               "https://www.cloudflare.com/turnstile-privacy-policy/",
               "its Turnstile privacy addendum",
@@ -194,9 +195,9 @@ export function privacyPage(operator: Operator): void {
     section(
       "Your rights",
       p(
-        "You can delete a request and its files at any time from your inbox. With no accounts, we can't tell who you are, and we can't open your files. To ask what we hold about a request, or to have it corrected or deleted, write to ",
+        "You can delete a request and its files at any time from your inbox, and files you shared from the browser you shared them with. With no accounts, we can't tell who you are, and we can't open your files. To ask what we hold about a link, or to have it corrected or deleted, write to ",
         mail(operator.privacy),
-        " with the request's link to share. Never send your inbox link. You may also complain to your data protection authority.",
+        " with the link, up to the # sign. Never send us the part after it, or your inbox link. You may also complain to your data protection authority.",
       ),
     ),
     section("Children", p("The service isn't meant for children under 16.")),

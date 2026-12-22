@@ -6,6 +6,8 @@
 // Seen failing on 2026-12-18, each in all three engines, each break applied and then undone:
 // - "carry a token": with ask.ts sending no token (refused, so no links were shown); and with send.ts
 //   sending the token with every file of a delivery (the second file's call held it).
+// - "a share carries one token": on 2026-12-22, in Chromium, with share.ts sending no token (refused), and
+//   with a token sent with each file too.
 // - "cannot read": with the check page served at the app's own origin (the app built to frame its own
 //   origin, and the server answering frame loads there with the check page): the frame read the
 //   inbox's storage ("read: 1").
@@ -40,7 +42,7 @@ function bodiesTo(page: Page, path: RegExp): Record<string, unknown>[] {
 }
 
 async function ask(page: Page) {
-  await page.goto(`${CHECKED}/`);
+  await page.goto(`${CHECKED}/ask`);
   await page.locator("button.ask").click();
   await expect(page.locator("#share-link")).toBeVisible({ timeout: 30_000 });
   const share = (await page.locator("#share-link").textContent()) ?? "";
@@ -94,6 +96,22 @@ test("with the bot check, asking, sending and reporting each carry a token from 
   expect(reports.map((body) => body["check"])).toEqual([DUMMY]);
 });
 
+test("with the bot check, a share carries one token, when it is made, and its files none", async ({
+  page,
+}) => {
+  const created = bodiesTo(page, /^\/api\/shares$/);
+  const files = bodiesTo(page, /^\/api\/requests\/[\w-]{22}\/files$/);
+  await page.goto(`${CHECKED}/`);
+  await page.locator("input[type=file]:not([webkitdirectory])").setInputFiles([
+    { name: "one.txt", mimeType: "text/plain", buffer: Buffer.from("one") },
+    { name: "two.txt", mimeType: "text/plain", buffer: Buffer.from("two") },
+  ]);
+  await page.locator("button.send").click();
+  await expect(page.locator("#share-link")).toBeVisible({ timeout: 30_000 });
+  expect(created.map((body) => body["check"])).toEqual([DUMMY]);
+  expect(files.map((body) => "check" in body)).toEqual([false, false]);
+});
+
 test("the check page cannot read the app's storage or page, where the inbox is kept", async ({
   page,
 }) => {
@@ -124,7 +142,7 @@ test("the check page cannot read the app's storage or page, where the inbox is k
 
 test("the app takes a token only from its check frame", async ({ page }) => {
   const created = bodiesTo(page, /^\/api\/requests$/);
-  await page.goto(`${CHECKED}/`);
+  await page.goto(`${CHECKED}/ask`);
   await page.locator("#name").click(); // starts the check
   // Messages from this page itself, which is not the frame or its origin, again and again.
   await page.evaluate(() => {
@@ -164,7 +182,7 @@ test("when the check fails, the person is told, and nothing is asked of the serv
     });
   });
   const created = bodiesTo(page, /^\/api\/requests$/);
-  await page.goto(`${CHECKED}/`);
+  await page.goto(`${CHECKED}/ask`);
   await page.locator("button.ask").click();
   await expect(
     page.getByText(

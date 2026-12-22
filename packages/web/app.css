@@ -313,6 +313,7 @@ button:disabled {
   margin-top: 24px;
   max-width: 25em;
   color: var(--on-dark);
+  font-weight: 400;
   font-size: 18px;
   line-height: 28px;
   text-wrap: pretty;
@@ -1158,6 +1159,27 @@ legend {
   stroke-width: 2;
   stroke-linejoin: round;
 }
+.open-warn {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 14px 16px;
+  border-left: 4px solid var(--stop);
+  background: #f3e6df;
+  color: var(--stop);
+  font-size: 16px;
+  line-height: 24px;
+}
+.open-warn svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
 .qr {
   margin: 24px 0 0;
 }
@@ -1769,6 +1791,71 @@ legend {
 .send {
   margin-top: 24px;
 }
+/* The two tabs of the first page (D71). They stay where they are when one is chosen. */
+.tabs {
+  display: flex;
+  margin-bottom: 32px;
+  border: 2px solid var(--green);
+}
+.tabs a {
+  flex: 1;
+  padding: 18px 12px;
+  color: var(--green);
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.tabs a:not([aria-current]):hover {
+  background: var(--panel);
+}
+.tabs a[aria-current] {
+  background: var(--green);
+  color: var(--paper);
+}
+.main:has(.tabs) {
+  justify-content: flex-start;
+}
+@media (max-width: 880px) {
+  .tabs {
+    margin-bottom: 24px;
+  }
+  .tabs a {
+    padding: 16px 6px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+  }
+}
+.gap {
+  margin-top: 24px;
+}
+.shared + .inside,
+.card-text + .card-actions {
+  margin-top: 16px;
+}
+/* The password to pass on, on the light card. */
+.share .pw-ready {
+  margin-top: 24px;
+}
+.share .pw-ready .label {
+  color: var(--label);
+}
+.share .pw-ready .input {
+  border-color: var(--green);
+  background: var(--panel);
+  color: var(--green);
+}
+.share .pw-ready .pw-eye {
+  color: var(--green);
+}
+.drop .hint {
+  margin-top: 16px;
+}
+
 /* "Encrypt and send 50 files" stays on one line on a phone, and takes two where the columns are narrow. */
 .send {
   white-space: normal;
@@ -1834,6 +1921,11 @@ legend {
 .dl-error {
   color: var(--stop);
   font-weight: 600;
+}
+/* A share's rows and its main button say how a download goes on a line of their own. */
+.item .dlv-progress {
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
 .dlv-progress:empty {
   display: none;
