@@ -34,6 +34,11 @@ is doing: `docker compose logs -f`.
 docker compose pull && docker compose up -d
 ```
 
+**From 1.x to 2**, which adds sharing files with a link: back up, change `:1` to `:2` in `compose.yaml`,
+then update as above. The database is brought up to date as the container starts. If you don't want people
+to share files from your copy, set `PLAN: '{"share": false}'` ("Settings"): the server then refuses every new
+share. The Share files tab stays on the first page, and says so when someone tries it.
+
 ## Check the image
 
 The image is built for amd64 and arm64 by the repository's own workflow
@@ -41,11 +46,11 @@ The image is built for amd64 and arm64 by the repository's own workflow
 the commit and the workflow that built it. To check it, with GitHub's `gh` tool:
 
 ```sh
-gh attestation verify oci://ghcr.io/almondtransfer/almondtransfer-lite:1 --repo AlmondTransfer/almondtransfer-lite
+gh attestation verify oci://ghcr.io/almondtransfer/almondtransfer-lite:2 --repo AlmondTransfer/almondtransfer-lite
 ```
 
-`:1` follows the latest 1.x release. To update only when you choose, put a whole version, such as
-`:1.0.1`, in `compose.yaml`.
+`:2` follows the latest 2.x release. To update only when you choose, put a whole version, such as
+`:2.0.0`, in `compose.yaml`.
 
 ## Back up
 
@@ -115,7 +120,7 @@ docker compose run --rm -e APP_ORIGIN=https://example.com almondtransfer node se
 
   ```sh
   git clone https://github.com/AlmondTransfer/almondtransfer-lite.git && cd almondtransfer-lite
-  docker build -t ghcr.io/almondtransfer/almondtransfer-lite:1 .
+  docker build -t ghcr.io/almondtransfer/almondtransfer-lite:2 .
   docker compose up -d
   ```
 
