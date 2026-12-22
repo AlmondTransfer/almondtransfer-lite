@@ -71,17 +71,16 @@ export async function guard(
   return allowed;
 }
 
-async function alert(
-  deps: Deps,
-  where: string,
-  name: Safeguard,
-  level: 80 | 100,
-  now: number,
-  value: number,
-  limit: number,
-  refuses: boolean,
+/** Sends the operator an alert once a UTC day for each name and level. One that cannot be sent is
+ * forgotten, so the next action tries again. */
+export async function alertOnce(
+  deps: Pick<Deps, "db" | "alert" | "onError">,
+  day: string,
+  name: string,
+  level: number,
+  subject: string,
+  text: string,
 ): Promise<void> {
-  const day = utcDay(now);
   const [recorded] = await rows(
     deps.db,
     sql(
@@ -93,6 +92,31 @@ async function alert(
     ),
   );
   if (!recorded || !deps.alert) return;
+  try {
+    await deps.alert(subject, text);
+  } catch (error) {
+    await deps.db.batch([
+      sql(
+        `DELETE FROM alerts WHERE day = ? AND name = ? AND level = ?`,
+        day,
+        name,
+        level,
+      ),
+    ]);
+    deps.onError?.(error);
+  }
+}
+
+async function alert(
+  deps: Deps,
+  where: string,
+  name: Safeguard,
+  level: 80 | 100,
+  now: number,
+  value: number,
+  limit: number,
+  refuses: boolean,
+): Promise<void> {
   const amount = (n: number) =>
     name === "storedBytes" || name === "newBytesPerDay"
       ? `${(n / 1024 ** 3).toFixed(1)} GB`
@@ -117,18 +141,5 @@ async function alert(
     "This alert is sent once a day for each limit and level. The limits are in the service's plan.",
     "",
   ].join("\n");
-  try {
-    await deps.alert(subject, text);
-  } catch (error) {
-    // Not sent: forget it, so the next action tries again.
-    await deps.db.batch([
-      sql(
-        `DELETE FROM alerts WHERE day = ? AND name = ? AND level = ?`,
-        day,
-        name,
-        level,
-      ),
-    ]);
-    deps.onError?.(error);
-  }
+  await alertOnce(deps, utcDay(now), name, level, subject, text);
 }

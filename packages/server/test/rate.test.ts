@@ -8,6 +8,7 @@
 // - "bursts": with the per-kind check off; and with the "api" check off.
 // - "reports have": with reports not counted under their own kind.
 // - "own plan": with zero accepted; and with keys other than the limits accepted.
+//   On 2026-12-22 (D73): with holdReported not checked; and with a takedown allowed without the lock.
 // - "wrangler.jsonc": with RATE_ASK's limit at 11.
 // - "whole /64" (2026-12-21): with each address counted by itself, as before.
 import assert from "node:assert/strict";
@@ -219,7 +220,7 @@ test("reports have their own limit a minute", async () => {
   assert.equal(second.body.error, "too-many-tries");
 });
 
-test("an instance's own plan sets only per-visitor limits and safeguards, as whole numbers above zero", () => {
+test("an instance's own plan sets only per-visitor limits, safeguards and what a report does, and no number below one", () => {
   assert.equal(planWith(undefined), defaultPlan);
   assert.equal(planWith(""), defaultPlan);
   const own = planWith(
@@ -229,8 +230,12 @@ test("an instance's own plan sets only per-visitor limits and safeguards, as who
       share: false,
       rates: { ask: 60 },
       safeguards: { storedBytes: 10 },
+      takedownAfterSeconds: 5400,
+      holdReported: true,
     }),
   );
+  assert.deepEqual([own.takedownAfterSeconds, own.holdReported], [5400, true]);
+  assert.equal(planWith('{"holdReported":true}').takedownAfterSeconds, 0);
   assert.equal(own.requestsPerVisitorPerDay, 500);
   assert.deepEqual(own.rates, { ...defaultPlan.rates, ask: 60 });
   assert.deepEqual(own.safeguards, {
@@ -251,6 +256,9 @@ test("an instance's own plan sets only per-visitor limits and safeguards, as who
     { requestsPerVisitorPerDay: -1 },
     { sharesPerVisitorPerDay: 0 },
     { share: 0 },
+    { holdReported: 1 },
+    { holdReported: true, takedownAfterSeconds: 0 },
+    { takedownAfterSeconds: 5400 }, // it would delete what the police may need
     { share: { maxFiles: 500 } },
     { safeguards: [] },
     [],

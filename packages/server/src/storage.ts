@@ -26,6 +26,13 @@ export interface Storage {
   /** A URL that reads the object, for `seconds`. */
   downloadUrl(key: string, seconds: number): Promise<string>;
   remove(key: string): Promise<void>;
+  /** Copies an object of `size` bytes inside the bucket, in parts of `partSize` (at least 5 MiB). */
+  copy(
+    from: string,
+    to: string,
+    size: number,
+    partSize?: number,
+  ): Promise<void>;
   /** Every key that starts with `prefix`. */
   list(prefix: string): Promise<string[]>;
 }
@@ -45,6 +52,9 @@ export interface S3Config {
   readonly accessKeyId: string;
   readonly secretAccessKey: string;
 }
+
+/** One copied part. S3 copies at most 5 GiB in one go, and a file's encrypted body can be a little over. */
+const COPY_PART = 1024 ** 3;
 
 export class StorageError extends Error {
   override name = "StorageError";
@@ -105,7 +115,7 @@ export function s3Storage(config: S3Config): Storage {
     return (await signer.sign()).url.toString();
   }
 
-  return {
+  const storage: Storage = {
     async startUpload(key) {
       const response = await client.fetch(`${base}/${key}?uploads`, {
         method: "POST",
@@ -175,6 +185,36 @@ export function s3Storage(config: S3Config): Storage {
       await expect(response, "remove", [404]);
     },
 
+    async copy(from, to, size, partSize = COPY_PART) {
+      const uploadId = await storage.startUpload(to);
+      try {
+        const etags: string[] = [];
+        for (let start = 0; start < size; start += partSize) {
+          const end = Math.min(start + partSize, size) - 1;
+          const partNumber = String(etags.length + 1);
+          const response = await client.fetch(
+            objectUrl(to, { partNumber, uploadId }),
+            {
+              method: "PUT",
+              headers: {
+                "x-amz-copy-source": `/${config.bucket}/${from}`,
+                "x-amz-copy-source-range": `bytes=${String(start)}-${String(end)}`,
+              },
+            },
+          );
+          // S3 may answer 200 and still report an error in the body, which then has no ETag.
+          const [etag] = xmlValues(await expect(response, "copy"), "ETag");
+          if (!etag) throw new StorageError("copy: no ETag");
+          etags.push(etag);
+        }
+        if (!(await storage.finishUpload(to, uploadId, etags)))
+          throw new StorageError("copy: the parts did not join");
+      } catch (error) {
+        await storage.abortUpload(to, uploadId);
+        throw error;
+      }
+    },
+
     async list(prefix) {
       const keys: string[] = [];
       let token: string | undefined;
@@ -194,4 +234,5 @@ export function s3Storage(config: S3Config): Storage {
       return keys;
     },
   };
+  return storage;
 }

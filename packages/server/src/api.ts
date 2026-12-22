@@ -22,6 +22,7 @@ import {
 import { NO_LIMIT, type Plan } from "./plan.ts";
 import { notGone, objectKey, removeObjects } from "./remove.ts";
 import { countToday, oneVisitor, type Limiter, type RateKind } from "./rate.ts";
+import { CHILD_ABUSE, isReason } from "./reasons.ts";
 import { mailReport } from "./report-mail.ts";
 import { guard } from "./safeguards.ts";
 import type {
@@ -37,6 +38,11 @@ import type {
 } from "./replies.ts";
 import { rows, sql, type Sql } from "./sql.ts";
 import { StorageError, type Storage } from "./storage.ts";
+import {
+  lockStatements,
+  statusStatement,
+  takeDownAtStatement,
+} from "./takedown.ts";
 
 export interface Deps {
   readonly db: Sql;
@@ -70,6 +76,7 @@ class Refusal extends Error {
 const refuse = (status: number, code: string) => new Refusal(status, code);
 const badRequest = () => refuse(400, "bad-request");
 
+const DAY = 24 * 60 * 60 * 1000;
 const BODY_MAX = 64 * 1024;
 const TOKEN_LENGTH = 32;
 const ID_LENGTH = 16;
@@ -718,7 +725,8 @@ async function removeFiles(
   await deps.db.batch([
     sql(
       `UPDATE files SET state = 'deleted', card = NULL, last_event = ?
-       WHERE request_id = ? AND state = 'complete' AND id IN (SELECT value FROM json_each(?))`,
+       WHERE request_id = ? AND state = 'complete' AND id IN (SELECT value FROM json_each(?))
+         AND request_id IN (SELECT id FROM requests WHERE deleted_at IS NULL)`,
       event,
       id,
       listed,
@@ -1060,7 +1068,7 @@ async function abortFile(
 
 // ---- Reports ----
 
-const REASONS = ["phishing", "malware", "copyright", "other"];
+/** Those of child sexual abuse are counted apart, so reports of anything else cannot keep one out. */
 const REPORTS_PER_REQUEST = 50;
 /** A report says what happened in at least this many characters (D50). */
 const REPORT_DETAILS_MIN = 15;
@@ -1073,9 +1081,9 @@ function text(value: unknown, max: number): string {
 }
 
 /**
- * A report of abuse of a request (THREAT-MODEL.md, "Abuse"; D41). The request may have ended or been
- * deleted, but must have existed: made-up ids are refused. Nothing here can be checked against the
- * request's note, which the server cannot read.
+ * A report of abuse of a request (THREAT-MODEL.md, "Abuse"; D41), stored and emailed to the operator. What
+ * else it does is the plan's (D73), and the answer is the same whatever that is. The request may have ended or been deleted, but must have existed: made-up ids are refused. Nothing here can
+ * be checked against the request's note, which the server cannot read.
  */
 async function reportRequest(
   request: Request,
@@ -1088,8 +1096,7 @@ async function reportRequest(
     ["check"],
   );
   const reason = body["reason"];
-  if (typeof reason !== "string" || !REASONS.includes(reason))
-    throw badRequest();
+  if (!isReason(reason)) throw badRequest();
   const email = text(body["email"], 254);
   if (email !== "" && !EMAIL.test(email)) throw badRequest();
   const details = text(body["details"], 4000);
@@ -1101,18 +1108,22 @@ async function reportRequest(
     deps.db,
     sql(
       `SELECT (SELECT count(*) FROM requests WHERE id = ?) AS known,
-              (SELECT count(*) FROM reports WHERE request_id = ?) AS reports`,
+              (SELECT count(*) FROM reports WHERE request_id = ? AND (reason = ?) = ?) AS reports`,
       id,
       id,
+      CHILD_ABUSE,
+      reason === CHILD_ABUSE ? 1 : 0,
     ),
   );
   if (Number(found?.["known"] ?? 0) === 0) throw refuse(404, "not-found");
   if (Number(found?.["reports"] ?? 0) >= REPORTS_PER_REQUEST)
     throw refuse(429, "too-many-reports");
   await checkHuman(deps, body["check"]);
+  const now = deps.now();
+  const { plan } = deps;
   const report = {
     id: newId(),
-    at: deps.now(),
+    at: now,
     requestId: id,
     reason,
     details,
@@ -1120,7 +1131,7 @@ async function reportRequest(
     name,
     message,
   };
-  await deps.db.batch([
+  const results = await deps.db.batch([
     sql(
       `INSERT INTO reports (id, at, request_id, reason, details, email, name, message)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1133,8 +1144,15 @@ async function reportRequest(
       name,
       message,
     ),
+    ...(reason === CHILD_ABUSE && plan.holdReported
+      ? lockStatements(id, now, now + plan.holdDays * DAY)
+      : []),
+    ...(reason !== CHILD_ABUSE && plan.takedownAfterSeconds > 0
+      ? [takeDownAtStatement(id, now + plan.takedownAfterSeconds * 1000)]
+      : []),
+    statusStatement(id),
   ]);
-  await mailReport(deps, host(request), report);
+  await mailReport(deps, host(request), report, results.at(-1)?.[0] ?? {});
   return done();
 }
 

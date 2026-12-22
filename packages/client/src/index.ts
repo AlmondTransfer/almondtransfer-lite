@@ -23,6 +23,7 @@ import {
   type Card,
   type Note,
 } from "@almondtransfer-lite/crypto";
+import type { Reason } from "@almondtransfer-lite/server/reasons";
 import type {
   DownloadIssued,
   FileList,
@@ -449,7 +450,7 @@ export async function deleteRequest(
 }
 
 export interface Report {
-  reason: "phishing" | "malware" | "copyright" | "other";
+  reason: Reason;
   details: string;
   /** The reporter's, for a reply; "" for none. */
   email: string;

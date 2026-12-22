@@ -30,7 +30,7 @@
 | C3 | The request link cannot list, download or delete | Call each endpoint with everything the request link reveals; expect refusal. Paired positive: the private link succeeds |
 | C4 | An uploader detects a substituted public key | The server returns a different key; the send page refuses before encrypting anything |
 | C5 | Limits hold server-side | Call the API directly, bypassing the UI, over each limit and with choices outside PRODUCT.md's lists; expect refusal. Paired positive: the same calls within the limits succeed. In the gate (`packages/server/test/claims.test.ts`, `rate.test.ts`) and against the deployed instance (`tests/deployed/limits.spec.ts`, `expiry.spec.ts`; D58) |
-| C6 | Expired and deleted files are gone from the bucket, within minutes (D46) | Create, expire or delete, run the sweep, then list the prefix. Paired positive: the prefix was non-empty first. Built: `packages/server/test/sweep.test.ts` |
+| C6 | Expired and deleted files are gone from the bucket, within minutes (D46). The one exception: the files of a locked link are kept for the police, encrypted as they are, and go when the lock ends (D73). Wherever the site claims this in detail, it says that files may be kept longer for the police | Create, expire or delete, run the sweep, then list the prefix. Paired positive: the prefix was non-empty first. The same for a locked link once its lock ends. Built: `packages/server/test/sweep.test.ts`, `packages/server/test/held.test.ts` |
 | C7 | The private link's secret and the private key never reach the server | Run create, send and open in a real browser, recording every request's URL, headers and body; none contains the secret or the identity. Paired positive: the owner token does appear, so the recording worked |
 | C8 | Usage records hold no IP address, token, key or file name (D19); the per-visitor counts hold none either, only an HMAC under a salt deleted with them when the day ends (D48) | Run every flow with marker values in file names, links and request headers; scan the `usage` and `usage_daily` tables for them. Paired positive: the tables hold the expected byte counts. Per-visitor counts: scan every table for the address. Paired positive: the same scan finds the HMAC. Built: `packages/server/test/rate.test.ts` |
 | C9 | The requester accepts only files sent by a holder of the request link (FORMAT.md §4) | Encrypt a file to the recipient without the request link, with a forged card, a real card from another file, and a real header over another payload; each is refused. Paired positive: a file sent with the link is accepted |
@@ -90,9 +90,11 @@
   asking; a report button; takedown by request id. **Built** (D41): "Report this request" on every send
   page and "Report abuse" on every page, which store the request's id, a reason, what the reporter wrote,
   an optional email, and the request's name and message as the reporter's browser read them; each is
-  emailed whole to the operator's abuse inbox, at most 50 a day (D50). Taking a request down is done by
-  hand, with a command on the database (D57; TAKEDOWN.md). The email is plain text, says that what
+  emailed whole to the operator's abuse inbox, at most 50 a day (D50). The email is plain text, says that what
   follows was written by strangers, and keeps everything a stranger wrote out of its subject.
+- **Taking a request down, or locking it with its files kept for the police**, can be done with a command on the
+  database (D57, D73; TAKEDOWN.md). A lock keeps only ciphertext: the key is still only in the link. Reports
+  pass the bot check, and are limited per address and per link.
 - **almondtransfer.app is its own registrable domain**, so a blocklist entry or mail-reputation hit lands
   on it alone. The controls above are launch requirements, not later work.
 - **A received file is saved, never opened by the page**: the page decrypts it and hands it to the

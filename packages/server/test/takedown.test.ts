@@ -9,12 +9,13 @@
 // drops; with OR IGNORE left out too, "again" fails. And selfhost/takedown.ts: with DATABASE ignored (both
 // of its tests), with the link printed ("prints only its id"), with --status ignored (the same), and
 // with openSqlite's wait left out ("waits": the database is locked). On 2026-12-19, with parseArgs back
-// in either tool ("a dash": "Unknown option '-U'").
+// in either tool ("a dash": "Unknown option '-U'"). On 2026-12-22, "locks a link": with the tool ending well
+// when it was refused.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -262,6 +263,60 @@ test(
       assert.match(refused.stderr, /takedown: give a request link or its id/);
       assert.equal(tool(file).status, 2);
       assert.deepEqual(server.errors, []);
+    }),
+);
+
+test(
+  "selfhost/takedown.ts locks a link, notes the police notice, saves a copy and ends the lock (D73)",
+  onSqlite,
+  () =>
+    onFile(async (server, file) => {
+      const requester = await newRequester();
+      const id = await createRequest(server, requester);
+      const { fileId, body } = await sendFile(
+        server,
+        id,
+        requester,
+        randomBytes(300),
+      );
+      const says = (args: string[], pattern: RegExp) => {
+        const done = tool(file, id, ...args);
+        assert.equal(done.status, 0, done.stderr);
+        assert.match(done.stdout, pattern);
+      };
+      says(["--hold"], /: locked for the police, .*, no police notice/);
+      assert.equal(
+        (await server.call("GET", `/api/requests/${id}`)).status,
+        404,
+      );
+      const refused = tool(file, id);
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, /nothing changed, as it is locked/);
+
+      const today = new Date().toISOString().slice(0, 10);
+      says(["--notified", today], new RegExp(`police notice of ${today}; `));
+      const copy = join(dirname(file), "copy");
+      says(["--export", copy], /\nsaved its records and 1 files\n$/);
+      assert.deepEqual(
+        new Uint8Array(readFileSync(join(copy, `${fileId}.age`))),
+        new Uint8Array(body),
+      );
+      says(["--release"], /: deleted .*; in the bucket: 1 \(the sweep/);
+      server.advance(1000);
+      assert.deepEqual(await sweep(server.deps, 50), { removed: 1, failed: 0 });
+      assert.deepEqual(server.errors, []);
+
+      // Two actions, or a day left out: nothing is done, and it says how to ask.
+      const other = await createRequest(server, requester);
+      for (const args of [["--keep", "--hold"], ["--until"], ["--kepp"]]) {
+        const wrong = tool(file, other, ...args);
+        assert.equal(wrong.status, 2, args.join(" "));
+        assert.match(wrong.stderr, /^usage: /);
+      }
+      assert.equal(
+        (await server.call("GET", `/api/requests/${other}`)).status,
+        200,
+      );
     }),
 );
 

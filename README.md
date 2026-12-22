@@ -52,7 +52,7 @@ storage and API tests, removed when they finish.
 | [THREAT-MODEL](docs/THREAT-MODEL.md) | adversaries, claims and their tests, known limits |
 | [BROWSERS](docs/BROWSERS.md) | what works where, and the device test matrix |
 | [SELF-HOSTING](docs/SELF-HOSTING.md) | running your own copy with Docker |
-| [TAKEDOWN](docs/TAKEDOWN.md) | taking a request down after an abuse report |
+| [TAKEDOWN](docs/TAKEDOWN.md) | what to do about an abuse report |
 | [PHASES](docs/PHASES.md) | the build order and each phase's exit criteria |
 | [DECISIONS](docs/DECISIONS.md) | every decision and why |
 

@@ -165,26 +165,37 @@ export async function setUpGarage(appOrigin: string): Promise<Key> {
   return app;
 }
 
+const setting = (name: string) => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+};
+const bucketElsewhere = (): S3Config => ({
+  endpoint: setting("S3_ENDPOINT"),
+  region: process.env["S3_REGION"] ?? "auto",
+  bucket: setting("S3_BUCKET"),
+  accessKeyId: setting("S3_ACCESS_KEY_ID"),
+  secretAccessKey: setting("S3_SECRET_ACCESS_KEY"),
+});
+
+/** The bucket this instance uses, with the app's own key: the one set, or Garage's. */
+export const bucketConfig = (): S3Config =>
+  process.env["S3_ENDPOINT"]
+    ? bucketElsewhere()
+    : {
+        endpoint: GARAGE_S3,
+        region: GARAGE_REGION,
+        bucket: BUCKET,
+        accessKeyId: readKey("s3_access_key_id"),
+        secretAccessKey: readKey("s3_secret_access_key"),
+      };
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const setting = (name: string) => {
-    const value = process.env[name];
-    if (!value) throw new Error(`${name} is not set`);
-    return value;
-  };
   try {
     if (process.argv[2] !== "bucket")
       throw new Error("usage: node selfhost/setup.ts bucket");
     const appOrigin = new URL(setting("APP_ORIGIN")).origin;
-    await setRules(
-      {
-        endpoint: setting("S3_ENDPOINT"),
-        region: process.env["S3_REGION"] ?? "auto",
-        bucket: setting("S3_BUCKET"),
-        accessKeyId: setting("S3_ACCESS_KEY_ID"),
-        secretAccessKey: setting("S3_SECRET_ACCESS_KEY"),
-      },
-      appOrigin,
-    );
+    await setRules(bucketElsewhere(), appOrigin);
     console.log(`bucket: rules set for ${appOrigin}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "setup failed");

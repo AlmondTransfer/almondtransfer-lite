@@ -11,7 +11,7 @@ import {
 } from "../src/setup.ts";
 import { s3Storage } from "../src/storage.ts";
 import { escapeXml, xmlValues } from "../src/xml.ts";
-import { putParts, randomBytes, s3Config } from "./helpers.ts";
+import { putParts, randomBytes, s3Config, uploadsUnder } from "./helpers.ts";
 
 const storage = s3Storage(s3Config());
 const prefix = `files/storage-test-${String(Date.now())}-${String(Math.random()).slice(2)}/`;
@@ -59,6 +59,38 @@ test("a multipart upload: parts, join, size, ranged read, list, remove", async (
   await storage.remove(key);
   assert.equal(await storage.size(key), undefined);
   assert.deepEqual(await storage.list(prefix), []); // it listed the key above
+});
+
+// Seen failing on 2026-12-22 with every part copied from the start, and with a failed copy's upload left.
+test("a copy inside the bucket, in parts, is the same bytes; one that fails leaves nothing behind (D73)", async () => {
+  const from = `${prefix}copied`;
+  const to = `held/${prefix}copied`;
+  const parts = [randomBytes(5 * MiB), randomBytes(5 * MiB), randomBytes(77)];
+  const { uploadId, etags } = await upload(from, parts);
+  assert.equal(await storage.finishUpload(from, uploadId, etags), true);
+  const size = 10 * MiB + 77;
+  await storage.copy(from, to, size, 5 * MiB);
+  const read = async (key: string) =>
+    new Uint8Array(
+      await (await fetch(await storage.downloadUrl(key, 60))).arrayBuffer(),
+    );
+  const whole = Buffer.concat(parts);
+  assert.ok(whole.equals(await read(to)));
+  assert.ok(whole.equals(await read(from))); // the first one stays
+  await storage.remove(to);
+
+  // In one part, as nearly every file is.
+  await storage.copy(from, to, size);
+  assert.ok(whole.equals(await read(to)));
+  await storage.remove(to);
+
+  await assert.rejects(
+    storage.copy(`${prefix}not-there`, to, size),
+    /^StorageError: copy/,
+  );
+  assert.equal(await storage.size(to), undefined);
+  assert.deepEqual(await uploadsUnder(to), []);
+  await storage.remove(from);
 });
 
 /** The sizes of the parts the bucket holds for an upload (S3 ListParts), read with the test's own key. */

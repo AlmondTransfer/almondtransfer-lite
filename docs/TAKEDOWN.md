@@ -8,7 +8,7 @@ be deleted.
 On the hosted service, each report is emailed to the abuse inbox ("Abuse report on …"). On a Docker
 instance, it is in the container's log (`docker compose logs`). It gives:
 
-- the reason: phishing, malware, copyright or other;
+- the reason;
 - the request's id, on the line `Request:`;
 - what the reporter wrote, their email if they gave one, and the request's name and message as their
   browser showed them.
@@ -33,14 +33,25 @@ the key after `#`.
 On the hosted service (Cloudflare), from this repository, with the deploy token:
 
 ```sh
-CLOUDFLARE_API_TOKEN=… node scripts/takedown.ts <instance directory> <name> <id or link>
+CLOUDFLARE_API_TOKEN=… node scripts/takedown.ts <instance directory> <name> <id or link> [action]
 ```
 
 On a Docker instance, on the machine running it:
 
 ```sh
-docker compose exec almondtransfer node selfhost/takedown.ts <id or link>
+docker compose exec almondtransfer node selfhost/takedown.ts <id or link> [action]
 ```
+
+| action | |
+|---|---|
+| none | take it down now, and delete its files |
+| `--status` | say where it stands, and change nothing |
+| `--keep` | keep it: you read its report, and found nothing wrong |
+| `--hold` | lock it: nobody can use it, and its files are kept, still encrypted, for the police |
+| `--notified 2026-12-31` | a locked one: the police were told on that day, so its files are kept for 21 days after it |
+| `--until 2026-12-31` | a locked one: keep it to the end of that day, for example because a court orders it |
+| `--release` | end the lock, and delete its files |
+| `--export <new directory>` | save its records and its encrypted files there |
 
 It prints one line, for example:
 
@@ -65,6 +76,20 @@ deleted.
 
 If the reporter gave an email, reply: "Thank you. We've removed it." Say nothing else about the request
 or its owner. Keep the report email as the record of what you did and when.
+
+## When the law asks for more
+
+**What the law asks differs by country, and this page is not legal advice.** For some crimes, such as child
+sexual abuse, it may ask whoever runs an instance to tell the police, and to keep the files for some time
+instead of deleting them. Find out what yours asks before your first report.
+
+`--hold` is for that. To everyone, a locked link looks like any link that is gone. You are reminded each day
+until you record a notice to the police with `--notified`; if you never do, the files are deleted after 30
+days. `--export` saves an offline copy: `records.json` lists each file's SHA-256, and each saved file is an ordinary
+age file ([FORMAT.md](FORMAT.md)). On the hosted service it also needs `S3_ACCESS_KEY_ID` and
+`S3_SECRET_ACCESS_KEY`. A locked link cannot be given back.
+
+You cannot open the files. Only someone with the full link, with the part after `#`, can.
 
 ## What a takedown does not do
 

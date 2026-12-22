@@ -2,7 +2,8 @@
 //
 // Seen failing on 2026-12-18, "a report is kept": with the reason not checked; with the email not
 // checked; with no cap on reports for one request; with any id accepted. On 2026-12-18 (D50): with no
-// minimum for what happened; with it counted in UTF-16 units; and with it not trimmed first.
+// minimum for what happened; with it counted in UTF-16 units; and with it not trimmed first. On 2026-12-22
+// (D73): with all reports of a request counted together.
 // Seen failing on 2026-12-21, D68:
 // - "only so many files": with the trigger that counts starts doing nothing, so with no cap, as before;
 //   and with the cap only in the insert (the page said there was room).
@@ -71,6 +72,7 @@ test(`the metadata is on ${backend}, with its migrations applied`, async () => {
         "0006_visitors.sql",
         "0007_uploads.sql",
         "0008_shares.sql",
+        "0009_abuse.sql",
       ],
     );
   else
@@ -78,7 +80,7 @@ test(`the metadata is on ${backend}, with its migrations applied`, async () => {
       (await rows(db, sql(`PRAGMA user_version`))).map(
         (row) => row["user_version"],
       ),
-      [8],
+      [9],
     );
 });
 
@@ -650,4 +652,7 @@ test("a report is kept, each field checked and capped, for a request that exists
   for (let n = 4; n < 50; n++) assert.equal((await report(good)).status, 200);
   const over = await report(good);
   assert.deepEqual([over.status, over.body.error], [429, "too-many-reports"]);
+  // Counted apart, so 50 reports of something else cannot keep this one out (D73).
+  const urgent = { ...good, reason: "child-abuse" };
+  assert.equal((await report(urgent)).status, 200);
 });

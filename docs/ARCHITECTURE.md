@@ -61,6 +61,8 @@ requests(id PK, created_at,
          sealed_note BLOB,         -- name and message, encrypted; the key is only in the request link (D6)
          max_bytes INT, max_files INT, downloads_per_file INT,   -- chosen by the requester (D16); 0 downloads: no limit
          files_started INT,        -- every file ever started on it, given up or not; kept by a trigger (D68)
+         takedown_at, kept_at,     -- D73; when it is due to come down; when the operator chose to keep it
+         held_until, notified_at,  -- D73; locked for the police until then; the day they were told
          last_event)
 files(id PK, request_id FK, created_at,
       delivery_id TEXT,         -- the sender's random id for files sent together (D32)
@@ -74,7 +76,8 @@ files(id PK, request_id FK, created_at,
       downloads_left INT,       -- with no limit (D71), counts down from 0
       last_event,
       drained_at,               -- when its last download URL was issued (D46)
-      gone_at)                  -- when the bucket stopped holding anything of it (D46)
+      gone_at,                  -- when the bucket stopped holding anything of it (D46)
+      held INT)                 -- D73; a locked request's file: 0 still under files/, 1 moved to held/
 usage(id PK, at, type TEXT, request_id, bytes INT)          -- D19; raw events kept 30 days
 usage_daily(day, type TEXT, count INT, bytes INT)           -- D19, D47; totals per UTC day, kept by a trigger
 gauges(name PK, value INT)                                  -- D47, D68; 'stored_bytes' and 'uploading_bytes',
@@ -151,7 +154,8 @@ POST /api/requests/:id/report     {reason, details, email, name, message} -> {ok
   one. What happened must be at least 15 characters, after trimming (D50). No key is ever part of a
   report: the reporter's browser refuses inbox links, and reads a request's name and message from its
   link itself. Once stored, each report is emailed whole to the operator through the safeguards' alert
-  channel, at most 50 a day, then one note that more are waiting (`report-mail.ts`, D50).
+  channel, at most 50 a day, then one note that more are waiting (`report-mail.ts`, D50). Reports of child
+  sexual abuse are counted apart in both limits (D73).
 - **The upload token** is made by the server for each file and stored as its SHA-256. A file's id
   appears in URL paths, and so in logs; the token does not, so only the sender who started a file can add
   parts to it, complete it or abort it.
@@ -307,6 +311,13 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
   `scripts/takedown.ts` (through Cloudflare's D1 API) or `selfhost/takedown.ts` (inside the container)
   runs `packages/server/src/takedown.ts`'s statements on the database, and the sweep empties the bucket.
   The API has no admin route.
+- **A request can be locked, its files kept for the police** (`takedown.ts`, `held.ts`; D73). It is marked
+  deleted, so the API answers as for any deleted request, but its files, name and message stay. Each file's
+  `expires_at` becomes the request's `held_until`, so the sweep deletes it then as it would any other. Until
+  then the sweep moves its files, one a run, to `held/` with an S3 copy, checks the size and only then
+  removes the first: the bucket's own rule deletes what is under `files/` after 7 days, and no download URL
+  is ever signed for `held/`. A lock lasts 30 days, or 21 days after the day the operator records telling
+  the police, or to the day they give. Its rows and reports are kept as long.
 - Each of the sweep's statements reads through an index, never a whole table, as D1 counts rows read
   (`packages/server/test/sweep.test.ts`).
 - **Bucket lifecycle rules** are the backstop if the job fails: delete objects under `files/` after

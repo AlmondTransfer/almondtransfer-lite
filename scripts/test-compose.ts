@@ -11,7 +11,8 @@
 //      2026-12-18 with Caddy trusting private addresses (trusted_proxies static private_ranges): every
 //      forged address then counted as a new visitor
 //   5. after a restart it keeps its keys and files, and a transfer works; then selfhost/takedown.ts,
-//      run inside it, ends a request at once
+//      run inside it, ends a request at once; and it locks one, and saves a copy of its file from the
+//      image's own storage, unchanged (D73)
 //   6. the app's own key cannot change its bucket's rules. Seen failing on 2026-12-18 with the key given
 //      owner rights in selfhost/setup.ts: the rules were then set
 //   7. if its storage stops, the container stops, and Docker starts it again
@@ -22,15 +23,18 @@
 // then builds nothing (D66).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  encryptBody,
   newSecret,
   ownerTokenHash,
   recipientOf,
   requesterKeys,
+  sealCard,
   sealNote,
   senderKeys,
   toBase64url,
@@ -88,15 +92,19 @@ function call(
   url: string,
   method = "GET",
   headers: Record<string, string> = {},
-  body = "",
-): Promise<{ status: number; body: string }> {
+  body: string | Uint8Array = "",
+): Promise<{ status: number; body: string; etag: string }> {
   return new Promise((resolve, reject) => {
     const sent = request(url, { method, headers, ca }, (response) => {
       let text = "";
       response.setEncoding("utf8");
       response.on("data", (chunk: string) => (text += chunk));
       response.on("end", () => {
-        resolve({ status: response.statusCode ?? 0, body: text });
+        resolve({
+          status: response.statusCode ?? 0,
+          body: text,
+          etag: response.headers.etag ?? "",
+        });
       });
     });
     sent.on("error", reject);
@@ -215,22 +223,31 @@ try {
     senderKeys(keys.linkKey).noteKey,
     recipient,
   );
-  const made = await call(
-    `${APP}/api/requests`,
-    "POST",
-    { "content-type": "application/json" },
-    JSON.stringify({
-      recipient,
-      ownerTokenHash: toBase64url(ownerTokenHash(keys.ownerToken)),
-      sealedNote: toBase64url(note),
-      expiresIn: 600,
-      maxBytes: 10 * 1024 ** 2,
-      maxFiles: 1,
-      downloadsPerFile: 1,
-    }),
-  );
-  assert.equal(made.status, 201, made.body);
-  const open = (JSON.parse(made.body) as { requestId: string }).requestId;
+  const post = async (path: string, body: unknown) => {
+    const answer = await call(
+      `${APP}/api/${path}`,
+      "POST",
+      { "content-type": "application/json" },
+      JSON.stringify(body),
+    );
+    assert.ok([200, 201].includes(answer.status), `${path}: ${answer.body}`);
+    return JSON.parse(answer.body) as Record<string, unknown>;
+  };
+  const newRequest = async () =>
+    String(
+      (
+        await post("requests", {
+          recipient,
+          ownerTokenHash: toBase64url(ownerTokenHash(keys.ownerToken)),
+          sealedNote: toBase64url(note),
+          expiresIn: 600,
+          maxBytes: 10 * 1024 ** 2,
+          maxFiles: 1,
+          downloadsPerFile: 1,
+        })
+      )["requestId"],
+    );
+  const open = await newRequest();
   assert.equal((await call(`${APP}/api/requests/${open}`)).status, 200);
   const said = inside(
     "node",
@@ -241,6 +258,57 @@ try {
   assert.ok(!said.includes("FRAGMENT-MARKER"), said);
   assert.equal((await call(`${APP}/api/requests/${open}`)).status, 404);
   check("a takedown from inside the container ends the request at once");
+
+  // One with a file, locked by the tool, and its file saved from Garage as it is.
+  const locked = await newRequest();
+  const plain = new Blob([new Uint8Array(1000).fill(7)]);
+  const { ciphertext, header } = await encryptBody(plain.stream(), recipient);
+  const encrypted = new Uint8Array(
+    await new Response(ciphertext).arrayBuffer(),
+  );
+  const file = await post(`requests/${locked}/files`, {
+    size: plain.size,
+    deliveryId: toBase64url(new Uint8Array(16)),
+  });
+  const { fileId, uploadToken } = file as Record<string, string>;
+  const { urls } = await post(`files/${String(fileId)}/parts`, {
+    uploadToken,
+    first: 1,
+    count: 1,
+  });
+  const put = await call(
+    String((urls as string[])[0]),
+    "PUT",
+    { "content-length": String(encrypted.length) },
+    encrypted,
+  );
+  assert.equal(put.status, 200, put.body);
+  const card = await sealCard(
+    { name: "a", path: "", type: "", size: plain.size },
+    await header,
+    senderKeys(keys.linkKey).uploadKey,
+    recipient,
+  );
+  await post(`files/${String(fileId)}/complete`, {
+    uploadToken,
+    etags: [put.etag],
+    card: toBase64url(card),
+  });
+  const tool = (...args: string[]) =>
+    inside("node", "selfhost/takedown.ts", locked, ...args);
+  assert.match(tool("--hold"), /: locked for the police, /);
+  assert.equal((await call(`${APP}/api/requests/${locked}`)).status, 404);
+  assert.match(
+    tool("--export", "/data/copy"),
+    /saved its records and 1 files$/,
+  );
+  const [digest] = inside(
+    "sha256sum",
+    `/data/copy/${String(fileId)}.age`,
+  ).split(" ");
+  assert.equal(digest, createHash("sha256").update(encrypted).digest("hex"));
+  assert.match(tool("--release"), /: deleted /);
+  check("the tool locks a link, and saves its file as it is stored");
 
   const changed = spawnSync(
     "docker",

@@ -54,6 +54,15 @@ export interface Plan {
   readonly keepUsageDays: number;
   /** Days abuse reports are kept. */
   readonly keepReportsDays: number;
+  /** What a report does besides its email is each instance's own setting, and nothing unless it is set (D73):
+   * how long after it the link is taken down, in seconds, unless the operator keeps it (0: never), and
+   * whether one of child sexual abuse locks its link at once. */
+  readonly takedownAfterSeconds: number;
+  readonly holdReported: boolean;
+  /** Days a locked link's files are kept while no notice to the police is recorded (D73). */
+  readonly holdDays: number;
+  /** Days they are kept after the day of that notice: Canada's 21 (S.C. 2011, c. 4, s. 4). */
+  readonly noticeDays: number;
   /** Calls a minute from one visitor (D48): to the API at all, to ask for files, to start a file, to
    * report. On Workers the same numbers are in wrangler.jsonc's rate-limiting bindings. */
   readonly rates: {
@@ -66,7 +75,8 @@ export interface Plan {
   readonly requestsPerVisitorPerDay: number;
   /** New shares a day from one visitor (D71). */
   readonly sharesPerVisitorPerDay: number;
-  /** Abuse reports emailed to the operator a day; the rest wait in the database (D50). */
+  /** Abuse reports emailed to the operator a day; the rest wait in the database (D50). Those of child
+   * sexual abuse are counted apart, so no flood of others hides them. */
   readonly reportEmailsPerDay: number;
   /** Service-wide thresholds (D19, D47): at 80% the operator is alerted; past 100% new requests and
    * uploads are refused. Downloads are only alerted on. Days are UTC. */
@@ -103,6 +113,10 @@ export const defaultPlan: Plan = {
   keepRowsDays: 30,
   keepUsageDays: 30,
   keepReportsDays: 180,
+  takedownAfterSeconds: 0,
+  holdReported: false,
+  holdDays: 30,
+  noticeDays: 21,
   rates: { api: 600, ask: 10, file: 120, report: 5 },
   requestsPerVisitorPerDay: 20,
   sharesPerVisitorPerDay: 5,
@@ -126,8 +140,8 @@ const TUNABLE = {
 } as const;
 
 /** The default plan with an instance's own per-visitor limits and safeguards: `overrides` is JSON of
- * the same shape holding only those, as whole numbers above zero (the PLAN setting, D48), and
- * `"share": false` to turn sharing off (D71). Anything else is refused, so a mistake stops the server
+ * the same shape holding only those, as whole numbers above zero (the PLAN setting, D48);
+ * `"share": false` to turn sharing off (D71); and what a report does (D73). Anything else is refused, so a mistake stops the server
  * instead of loosening a limit unseen. */
 export function planWith(overrides: string | undefined): Plan {
   if (overrides === undefined || overrides === "") return defaultPlan;
@@ -147,7 +161,8 @@ export function planWith(overrides: string | undefined): Plan {
   for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
     if (
       key === "requestsPerVisitorPerDay" ||
-      key === "sharesPerVisitorPerDay"
+      key === "sharesPerVisitorPerDay" ||
+      key === "takedownAfterSeconds"
     ) {
       plan[key] = count(value, key);
       continue;
@@ -156,6 +171,12 @@ export function planWith(overrides: string | undefined): Plan {
       if (typeof value !== "boolean")
         throw new Error("PLAN: share must be true or false");
       plan.share = { ...plan.share, on: value };
+      continue;
+    }
+    if (key === "holdReported") {
+      if (typeof value !== "boolean")
+        throw new Error("PLAN: holdReported must be true or false");
+      plan.holdReported = value;
       continue;
     }
     if (key !== "rates" && key !== "safeguards")
@@ -174,5 +195,8 @@ export function planWith(overrides: string | undefined): Plan {
       );
     }
   }
+  // A takedown deletes files, and the police may need those.
+  if (plan.takedownAfterSeconds > 0 && !plan.holdReported)
+    throw new Error("PLAN: takedownAfterSeconds needs holdReported");
   return plan;
 }

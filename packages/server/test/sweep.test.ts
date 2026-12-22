@@ -18,6 +18,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultPlan } from "../src/plan.ts";
+import { toMove, waiting } from "../src/held.ts";
 import { notGone } from "../src/remove.ts";
 import { rows, sql, type Statement } from "../src/sql.ts";
 import { StorageError } from "../src/storage.ts";
@@ -372,6 +373,8 @@ test(
         1,
         "[]",
       ),
+      toMove,
+      waiting(1),
       ...purgeStatements(Date.now(), defaultPlan),
     ];
     for (const statement of statements) {
@@ -392,7 +395,7 @@ test(
         if (/^SCAN (files|requests|reports|usage|alerts)\b/.test(line))
           assert.match(
             line,
-            /^SCAN files USING (COVERING )?INDEX (files_uploading|files_to_remove)$/,
+            /^SCAN files USING (COVERING )?INDEX (files_uploading|files_to_remove)$|^SCAN requests USING (COVERING )?INDEX requests_held$/,
             what,
           );
     }

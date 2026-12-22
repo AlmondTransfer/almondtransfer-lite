@@ -75,7 +75,8 @@ its provider's dashboard:
 - **CORS**: allow the origin `https://example.com`, the methods `PUT`, `GET` and `HEAD`, the request
   header `range`; expose the headers `ETag` and `Content-Range`; max age 3600 seconds.
 - **Lifecycle**: delete objects under `files/` 7 days after they are made, and abort unfinished
-  multipart uploads after 1 day. The app deletes files within minutes when their time is up; these rules
+  multipart uploads after 1 day. Set no rule for `held/`, where files locked for the police are
+  kept. The app deletes files within minutes when their time is up; these rules
   are the backstop.
 
 If the keys may change the bucket's settings, one command sets both rules instead:
@@ -96,8 +97,9 @@ docker compose run --rm -e APP_ORIGIN=https://example.com almondtransfer node se
 
 - **Abuse reports and safety alerts** are written to the container's log (`docker compose logs`), not
   emailed. Read them there.
-- **To take a request down**: `docker compose exec almondtransfer node selfhost/takedown.ts <id or link>`
-  ([TAKEDOWN.md](TAKEDOWN.md)).
+- **To take a link down, or lock it for the police**: `docker compose exec almondtransfer node
+  selfhost/takedown.ts <id or link>`. Read [TAKEDOWN.md](TAKEDOWN.md) before the first report: the law may ask
+  you to act.
 - **No terms or privacy notice.** The hosted service's describe Cloudflare's hosting; publish your own
   if you need them.
 - **No security.txt.** The hosted service's points to this project's private reporting; a server you

@@ -1,33 +1,48 @@
-// Takes a request down on this instance (docs/TAKEDOWN.md). On the machine running it:
+// What the people who run this instance do about a reported link (docs/TAKEDOWN.md). On the machine
+// running it:
 //
-//   docker compose exec almondtransfer node selfhost/takedown.ts <request link or id> [--status]
+//   docker compose exec almondtransfer node selfhost/takedown.ts <link or id> [action]
 //
-// Every use of the request ends at once, and within a minute the app's sweep removes its files from the
-// bucket. With --status it changes nothing and says where the request stands. It prints only the
-// request's id.
-import { rows } from "../packages/server/src/sql.ts";
+// With no action it takes the link down: every use ends at once, and within a minute the app's sweep
+// removes its files from the bucket. The actions are in packages/server/src/takedown.ts. It prints only
+// the link's id, never what follows # in it.
+import { exportRequest } from "../packages/server/src/export.ts";
+import { defaultPlan } from "../packages/server/src/plan.ts";
 import { openSqlite } from "../packages/server/src/sqlite.ts";
+import { s3Storage } from "../packages/server/src/storage.ts";
 import {
+  ACTIONS_HELP,
   requestIdFrom,
-  statusLine,
-  statusStatement,
+  takeAction,
   takedownArgs,
-  takedownStatements,
 } from "../packages/server/src/takedown.ts";
+import { bucketConfig } from "./setup.ts";
 
-const { positionals, status } = takedownArgs(process.argv.slice(2));
-const [link] = positionals;
-if (link === undefined || positionals.length !== 1) {
+const asked = takedownArgs(process.argv.slice(2));
+const [link] = asked?.positionals ?? [];
+if (
+  asked === undefined ||
+  link === undefined ||
+  asked.positionals.length !== 1
+) {
   console.error(
-    "usage: node selfhost/takedown.ts <request link or id> [--status]",
+    `usage: node selfhost/takedown.ts <link or id> [action]\n${ACTIONS_HELP}`,
   );
   process.exit(2);
 }
 const id = requestIdFrom(link);
 const db = openSqlite(process.env["DATABASE"] ?? "/data/almondtransfer.sqlite");
 try {
-  if (!status) await db.batch(takedownStatements(id, Date.now()));
-  console.log(statusLine(id, (await rows(db, statusStatement(id)))[0]));
+  console.log(await takeAction(db, id, asked, Date.now(), defaultPlan));
+  if (asked.action === "--export") {
+    const files = await exportRequest(
+      db,
+      s3Storage(bucketConfig()),
+      id,
+      asked.value,
+    );
+    console.log(`saved its records and ${String(files)} files`);
+  }
 } finally {
   db.close();
 }

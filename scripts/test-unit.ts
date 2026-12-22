@@ -18,6 +18,7 @@ const D1_RUN = [
   "packages/server/test/human.test.ts",
   "packages/server/test/takedown.test.ts",
   "packages/server/test/shares.test.ts",
+  "packages/server/test/held.test.ts",
 ];
 
 const files: string[] = [];

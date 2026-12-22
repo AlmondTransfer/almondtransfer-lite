@@ -20,6 +20,8 @@ const settings = {
   PLAN: JSON.stringify({
     requestsPerVisitorPerDay: 1_000_000,
     sharesPerVisitorPerDay: 1_000_000,
+    // For the test that reads the report page while its link is locked behind it (D73).
+    holdReported: true,
     rates: {
       api: 1_000_000,
       ask: 1_000_000,
