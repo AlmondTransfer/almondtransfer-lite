@@ -53,7 +53,7 @@ gh attestation verify oci://ghcr.io/almondtransfer/almondtransfer-lite:2 --repo 
 ```
 
 `:2` follows the latest 2.x release. To update only when you choose, put a whole version, such as
-`:2.1.0`, in `compose.yaml`.
+`:2.1.1`, in `compose.yaml`.
 
 ## Back up
 
