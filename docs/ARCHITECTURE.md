@@ -387,7 +387,7 @@ a job that runs only `docker build`, and tests those bytes with `pnpm test:compo
 to `ghcr.io/almondtransfer/almondtransfer-lite` as `1.2.3`, `1.2` and `1`, with a signed record of the
 build (GitHub's artifact attestations). Only that job may write packages, and it runs no code of the
 project's. Each architecture's image is pushed first under its own tag, `1.2.3-amd64` and `1.2.3-arm64`,
-and the version's tags name those two. The package page lists them as separate versions, but deleting
+and the version's tags name those two. A push that fails is tried up to five times. The package page lists them as separate versions, but deleting
 either one breaks the download on that architecture. Only versions with no tag are safe to delete.
 
 **Without Docker**, the Node server runs on its own (`main.ts` lists its settings): build the pages with

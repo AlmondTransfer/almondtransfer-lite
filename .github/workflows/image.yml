@@ -105,10 +105,19 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # ghcr.io sometimes refuses part of a push ("unknown blob") and takes it the next time.
+          push() {
+            for try in 1 2 3 4 5; do
+              docker push "$1" && return
+              echo "::warning::try $try of 5: could not push $1"
+              sleep 10
+            done
+            return 1
+          }
           for arch in amd64 arm64; do
             docker load -i "image-$arch/image.tar"
             docker tag almondtransfer-lite:test "$IMAGE:$version-$arch"
-            docker push "$IMAGE:$version-$arch"
+            push "$IMAGE:$version-$arch"
           done
           # Each image carries its source and license as labels (Dockerfile). The list of the two takes no
           # annotations: docker save keeps Docker's own format, whose lists have none (v1.0.0's first run).
