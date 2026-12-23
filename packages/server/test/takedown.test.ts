@@ -302,7 +302,8 @@ test(
         new Uint8Array(body),
       );
       says(["--release"], /: deleted .*; in the bucket: 1 \(the sweep/);
-      server.advance(1000);
+      // The tool goes by the real time, and this server's clock has stood still since the test began.
+      server.advance(60_000);
       assert.deepEqual(await sweep(server.deps, 50), { removed: 1, failed: 0 });
       assert.deepEqual(server.errors, []);
 
