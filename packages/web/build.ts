@@ -255,8 +255,10 @@ export function appData(appOrigin: string): object {
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     license: "https://www.gnu.org/licenses/agpl-3.0.html",
     sameAs: [sourceUrl],
+    // The same @id as in almondtransfer.com's own data, so search engines see one organization.
     creator: {
       "@type": "Organization",
+      "@id": "https://almondtransfer.com/#organization",
       name: "Almond Transfer",
       url: "https://almondtransfer.com",
     },
