@@ -12,7 +12,7 @@
     "@noble/ciphers": "2.5.0",
     "@noble/hashes": "2.5.0",
     "@scure/base": "2.5.1",
-    "age-encryption": "0.3.1"
+    "age-encryption": "0.4.0"
   },
   "devDependencies": {
     "@noble/curves": "2.2.0",
