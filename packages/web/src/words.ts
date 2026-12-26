@@ -36,6 +36,10 @@ export function timeLeft(milliseconds: number): string {
   return plural(minutes, "minute");
 }
 
+/** The longest of a plan's times, in seconds: "3 days". */
+export const longest = (times: readonly number[]) =>
+  timeLeft(Math.max(...times) * 1000);
+
 /** When something happened: "today at 10:42", "yesterday at 16:05", "Tuesday at 16:10", "3 Dec at 9:00". */
 export function when(at: number, now = Date.now()): string {
   const time = new Intl.DateTimeFormat(undefined, {

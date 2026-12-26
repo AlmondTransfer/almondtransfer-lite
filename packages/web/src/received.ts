@@ -35,6 +35,11 @@ export async function rootWith(
 export const bytesIn = (files: readonly ReceivedFile[]) =>
   files.reduce((sum, file) => sum + file.card.size, 0);
 
+/** Shown on phones only (app.css), above 1 GB. */
+export const phoneNote = (files: readonly ReceivedFile[]) =>
+  bytesIn(files) > 1024 ** 3 &&
+  h("p", { class: "phone-note" }, "Large download: a computer works best.");
+
 /** Downloads files and saves them: one as itself, several as one .zip made on this device, with their
  * folders. `tell` shows how it goes. */
 export async function saveFiles(

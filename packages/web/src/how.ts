@@ -5,7 +5,7 @@ import { h } from "./dom.ts";
 import { emailsOn } from "./emails.ts";
 import { humanCheckOn } from "./human.ts";
 import { page } from "./layout.ts";
-import { size, timeLeft } from "./words.ts";
+import { longest, size } from "./words.ts";
 
 const plan = defaultPlan;
 const { share } = plan;
@@ -28,7 +28,6 @@ function section(
 }
 
 export function howPage(): void {
-  const longest = timeLeft(Math.max(...plan.expiresIn) * 1000);
   page({
     title: "How it works",
     side: [
@@ -73,7 +72,7 @@ export function howPage(): void {
       ),
       section(
         "Limits",
-        `Links work for up to ${longest}. Files you share are deleted when their link ends. Files sent to your inbox are deleted at most ${longest} after they arrive. You can delete them sooner, and deleted files are gone from our storage within minutes.`,
+        `A link to files you share works for up to ${longest(share.expiresIn)}, and the files are deleted when it ends. A link that asks for files works for up to ${longest(plan.expiresIn)}, and each file is deleted at most ${longest(plan.expiresIn)} after it arrives. You can delete them sooner, and deleted files are gone from our storage within minutes.`,
         "We may take a link down and delete its files early if it's used to break the law or our rules. We only keep files longer when we have to for the police, and they stay encrypted.",
         `A link you share can hold up to ${String(share.maxFiles)} files, ${size(share.maxBytes)} in all. When you ask for files, you can receive up to ${String(Math.max(...plan.maxFiles))}, ${size(Math.max(...plan.maxBytes))} in all.`,
         "When you ask for files, anyone who has the link can send you some, and you can't tell who sent what.",

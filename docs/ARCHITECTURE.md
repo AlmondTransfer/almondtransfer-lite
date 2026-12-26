@@ -329,7 +329,8 @@ limits how many URLs are issued, not how many times bytes are read. Keep URL lif
 - Each of the sweep's statements reads through an index, never a whole table, as D1 counts rows read
   (`packages/server/test/sweep.test.ts`).
 - **Bucket lifecycle rules** are the backstop if the job fails: delete objects under `files/` after
-  7 days (an upload may start up to 3 days in and is then kept 3 days, plus one); abort incomplete
+  7 days (a file sent to an inbox may start up to 3 days in and is then kept 3 days, and a shared one has a
+  day to arrive and is then kept 5, plus one; `packages/server/test/shares.test.ts` checks it); abort incomplete
   multipart uploads after 1 day. On R2 they replace its default rule, which aborts uploads after 7 days;
   R2 deletes within a day of the age.
 - **Purging**: a request's rows go 30 days after it is deleted or ends (its link's time plus its files'),

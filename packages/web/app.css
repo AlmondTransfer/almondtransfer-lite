@@ -886,6 +886,13 @@ legend {
   background: var(--green);
   color: var(--paper);
 }
+/* Five choices in one row (D80), down to a phone 320 pixels wide. */
+@media (max-width: 440px) {
+  .seg label {
+    padding: 0 2px;
+    letter-spacing: 0;
+  }
+}
 
 .btn-main {
   display: inline-flex;

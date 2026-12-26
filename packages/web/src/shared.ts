@@ -17,6 +17,7 @@ import { askForPassword } from "./password.ts";
 import {
   bytesIn,
   insideList,
+  phoneNote,
   rootWith,
   saveFiles,
   treeOf,
@@ -298,6 +299,7 @@ function show(
           `${plural(first.failed, "file")} failed its check and ${first.failed === 1 ? "is" : "are"} not shown.`,
         ),
       folders && insideList(files),
+      phoneNote(files),
       files.length > 0
         ? all
         : h("p", { class: "sent-text" }, "There are no files here any more."),

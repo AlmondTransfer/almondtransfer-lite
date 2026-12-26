@@ -115,8 +115,8 @@ the right; on a phone the green part sits above the action.
 ### 4. Share files (the sharer)
 
 - **Drop files or folders here**, as on screen 2, then **Options**, always shown: a name and a message,
-  both optional; **Password**, as on screen 1; **Link works for**: 10 minutes, 1 hour, 1 day or 3 days
-  (default 1 day); **Downloads per file**: 1, 5, 10 or no limit (default 10).
+  both optional; **Password**, as on screen 1; **Link works for**: 10 minutes, 1 hour, 1 day, 3 days
+  or 5 days (default 1 day); **Downloads per file**: 1, 5, 10 or no limit (default 10).
 - One button: **Encrypt and share 3 files**, and under it: *You'll get one link to share. Only you can
   delete the files.* The upload shows what sending shows. Stopped, nothing is shared yet: **Encrypt and
   share the rest** goes on, and **Start over** deletes what was uploaded.
@@ -131,8 +131,8 @@ the right; on a phone the green part sits above the action.
 
 - The sharer's name and message, in a marked box that says we don't know who wrote them, with **Report
   these files**; when the files are deleted; and the password first, if there is one.
-- One row per file or folder, each with **Download** and the downloads left, if there is a limit. One
-  button: **Download all**, one .zip with its folders, or the file itself if there is one. Nothing here
+- One row per file or folder, each with **Download** and the downloads left, if there is a limit. On a
+  phone, over 1 GB, the note on screen 3 (D80). One button: **Download all**, one .zip with its folders, or the file itself if there is one. Nothing here
   deletes anything.
 
 ### 6. Your shared files (the browser that shared them)
@@ -162,9 +162,9 @@ Whoever makes the link may choose less where there is a choice (Options).
 
 | limit | asking, at most | sharing, at most (D71) |
 |---|---|---|
-| total size per link | 5 GB | 1 GB, no choice |
+| total size per link | 5 GB | 3 GB, no choice (D80) |
 | files per link | 50 | 20, no choice |
-| how long the link works | 3 days; the shortest choice is 10 minutes | the same |
+| how long the link works | 3 days; the shortest choice is 10 minutes | 5 days; the shortest is the same (D80) |
 | how long a file is kept | the same time, from when it arrives | until the link ends |
 | downloads per file | 5 | no limit |
 | links made per IP per day | 20 | 5 |

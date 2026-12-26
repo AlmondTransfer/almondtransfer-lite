@@ -18,7 +18,13 @@ import { append, h, fill, icons, type Child } from "./dom.ts";
 import { askFirst, button, copy, page, status } from "./layout.ts";
 import { safeName } from "./names.ts";
 import { askForPassword } from "./password.ts";
-import { bytesIn, insideList, rootWith, saveFiles } from "./received.ts";
+import {
+  bytesIn,
+  insideList,
+  phoneNote,
+  rootWith,
+  saveFiles,
+} from "./received.ts";
 import { clearOldSaves } from "./save.ts";
 import {
   encodeSecret,
@@ -37,7 +43,6 @@ import {
   when,
 } from "./words.ts";
 
-const GiB = 1024 ** 3;
 const DAY = 86_400_000;
 
 export async function inboxPage(
@@ -509,12 +514,7 @@ async function show(
         !one && h("p", { class: "hint" }, "One .zip file"),
         remove,
       ),
-      sending.bytes > GiB &&
-        h(
-          "p",
-          { class: "phone-note" },
-          "Large download: a computer works best.",
-        ),
+      phoneNote(sending.files),
       !one && insideList(sending.files),
     );
   }

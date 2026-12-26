@@ -6,7 +6,7 @@
 // terms"); with the pages drawn without an operator ("no terms": the page broke); with the notice
 // keeping rows a day longer than the plan ("name who runs it"); with the build leaving the operator
 // out ("name who runs it"); and with a name ending in a full stop followed by another ("name who runs
-// it").
+// it"). On 2026-12-25, with shared files given the inbox's time, in each of the two ("name who runs it").
 import { expect, test, type Page } from "@playwright/test";
 import { defaultPlan } from "../../packages/server/src/plan.ts";
 import { OPERATOR } from "./operator.ts";
@@ -40,7 +40,7 @@ test("the terms and privacy notice name who runs it, with the service's own numb
   await expect(terms).toContainText(`It's run by ${OPERATOR.name} ("we")`);
   await expect(terms).toContainText(`governed by the laws of ${OPERATOR.law}.`);
   await expect(terms).toContainText(
-    `at most ${days(Math.max(...defaultPlan.expiresIn) / 86400)} after they arrive`,
+    `at most ${days(Math.max(...defaultPlan.share.expiresIn) / 86400)} after you share them, and those sent to you at most ${days(Math.max(...defaultPlan.expiresIn) / 86400)} after they arrive`,
   );
   await expect(terms).toContainText("the service at 127.0.0.1.");
   await expect(terms.locator(`a[href="mailto:${OPERATOR.abuse}"]`)).toHaveText(
@@ -60,6 +60,9 @@ test("the terms and privacy notice name who runs it, with the service's own numb
   );
   await expect(notice).toContainText(
     `for ${days(defaultPlan.keepRowsDays)} after it ends`,
+  );
+  await expect(notice).toContainText(
+    `at most ${days(Math.max(...defaultPlan.share.expiresIn) / 86400)} after you share them or ${days(Math.max(...defaultPlan.expiresIn) / 86400)} after they arrive in your inbox`,
   );
   await expect(notice).toContainText(
     `We keep them ${days(defaultPlan.keepReportsDays)}.`,

@@ -103,9 +103,15 @@ export const defaultPlan: Plan = {
   downloadsPerFile: [1, 2, 3, 5],
   share: {
     on: true,
-    expiresIn: [10 * 60, 60 * 60, 24 * 60 * 60, 3 * 24 * 60 * 60],
+    expiresIn: [
+      10 * 60,
+      60 * 60,
+      24 * 60 * 60,
+      3 * 24 * 60 * 60,
+      5 * 24 * 60 * 60,
+    ],
     downloadsPerFile: [1, 5, 10, NO_LIMIT],
-    maxBytes: 1 * GiB,
+    maxBytes: 3 * GiB,
     maxFiles: 20,
     uploadSeconds: 24 * 60 * 60,
   },

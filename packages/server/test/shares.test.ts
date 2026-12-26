@@ -11,11 +11,14 @@
 // - "never finished": with its files kept for the time chosen; and with a share finished without files.
 // - "only the plan's choices": with any time, or any number of downloads, taken; and with 5 GiB or 50
 //   files allowed.
+// - "the bucket's own rule", on 2026-12-25: with the 5-day choice given to requests too; with a share kept
+//   7 days; and with the rule in infra/main.tf at 6 days.
 // - "with no limit": with every file free of a limit; and with none.
 // - "only so many shares a day": with shares counted as requests.
 // - "turned off": with the switch ignored.
 // - "one bot check": with a share not checked; and with each of its files checked.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   ownerTokenHash,
@@ -26,6 +29,7 @@ import {
 import { defaultPlan, planWith } from "../src/plan.ts";
 import { rows, sql } from "../src/sql.ts";
 import { objectKey } from "../src/remove.ts";
+import { FILE_DAYS, UPLOAD_DAYS } from "../src/setup.ts";
 import { sweep } from "../src/sweep.ts";
 import {
   createRequest,
@@ -259,7 +263,7 @@ test("only the plan's choices are taken, and a share takes no more files or byte
   const create = (body: Record<string, unknown>) =>
     server.call("POST", "/api/shares", body);
   for (const [field, values] of Object.entries({
-    expiresIn: [0, 599, 3 * 86400 + 1, 7 * 86400, "600", null],
+    expiresIn: [0, 599, 5 * 86400 + 1, 7 * 86400, "600", null],
     downloadsPerFile: [-1, 2, 3, 11, 1000, "0", null],
     maxBytes: [5 * GiB],
     maxFiles: [50],
@@ -292,9 +296,35 @@ test("only the plan's choices are taken, and a share takes no more files or byte
     assert.equal((await start(many, 1)).status, 201, String(n));
   assert.equal((await start(many, 1)).body.error, "too-many-files");
   const large = await createShare(server, sharer);
-  assert.equal((await start(large, GiB + 1)).body.error, "too-large");
-  assert.equal((await start(large, GiB)).status, 201);
+  assert.equal((await start(large, 3 * GiB + 1)).body.error, "too-large");
+  assert.equal((await start(large, 3 * GiB)).status, 201);
   assert.equal((await start(large, 1)).body.error, "too-large");
+});
+
+test("the bucket's own rule never deletes a file whose link still works", () => {
+  const { share, expiresIn } = defaultPlan;
+  const longest = Math.max(...expiresIn);
+  const oldest = {
+    // Sent as the link stops taking files, then kept as long again.
+    request: 2 * longest,
+    share: share.uploadSeconds + Math.max(...share.expiresIn),
+  };
+  // The rule counts from the start of the upload, so an upload's own time comes on top.
+  for (const [kind, seconds] of Object.entries(oldest))
+    assert.ok(
+      seconds + UPLOAD_DAYS * 86400 <= FILE_DAYS * 86400,
+      `${kind}: ${String(seconds / 86400)} days`,
+    );
+  // The hosted service's bucket gets the same rule from Terraform.
+  const terraform = readFileSync(
+    new URL("../../../infra/main.tf", import.meta.url),
+    "utf8",
+  );
+  const ages = [...terraform.matchAll(/max_age = (?:(\d+) \* )?86400 /g)];
+  assert.deepEqual(
+    ages.map(([, days]) => Number(days ?? "1")),
+    [FILE_DAYS, UPLOAD_DAYS],
+  );
 });
 
 test("with no limit, downloads are counted and never run out; with one, they do", async () => {

@@ -58,7 +58,7 @@ gh attestation verify oci://ghcr.io/almondtransfer/almondtransfer-lite:2 --repo 
 ## Back up
 
 Everything it keeps is in its `data` volume: the database, the keys, the files and the certificates. Stop
-it (`docker compose stop`), copy the volume, start it again. Files are kept for at most 3 days, so the
+it (`docker compose stop`), copy the volume, start it again. Files are kept for at most 5 days, so the
 database and the keys are what matter most.
 
 ## Use storage you already have

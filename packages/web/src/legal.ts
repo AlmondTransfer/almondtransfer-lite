@@ -8,10 +8,10 @@ import { humanCheckOn } from "./human.ts";
 import { page } from "./layout.ts";
 import type { Operator } from "./operator.ts";
 import { sourceUrl } from "./product.ts";
-import { timeLeft } from "./words.ts";
+import { longest } from "./words.ts";
 
 const plan = defaultPlan;
-const UPDATED = "December 22, 2026";
+const UPDATED = "December 25, 2026";
 
 const section = (title: string, ...body: Child[]) =>
   h("section", { class: "how legal" }, h("h2", {}, title), ...body);
@@ -35,7 +35,6 @@ function legalPage(title: string, main: HTMLElement[]): void {
 }
 
 export function termsPage(operator: Operator): void {
-  const longest = timeLeft(Math.max(...plan.expiresIn) * 1000);
   legalPage("Terms of service", [
     section(
       "The service",
@@ -50,7 +49,7 @@ export function termsPage(operator: Operator): void {
         "Anyone with a link to files you shared, and the password if you set one, can open them and pass the link on. You're responsible for what you share and whom you give the link to.",
         "Keep your inbox link private, and your password if you set one. Anyone who has them can open your files. We can't recover them, and without them nobody can open the files, including us.",
         "When you ask for files, anyone with your link to share can send you some. Only open files you trust.",
-        `Files are deleted when their time runs out: those you share when the link ends, at most ${longest} after you share them, and those sent to you at most ${longest} after they arrive. Keep your own copies. This isn't a backup service.`,
+        `Files are deleted when their time runs out: those you share when the link ends, at most ${longest(plan.share.expiresIn)} after you share them, and those sent to you at most ${longest(plan.expiresIn)} after they arrive. Keep your own copies. This isn't a backup service.`,
       ),
     ),
     section(
@@ -117,7 +116,6 @@ export function termsPage(operator: Operator): void {
 }
 
 export function privacyPage(operator: Operator): void {
-  const longest = timeLeft(Math.max(...plan.expiresIn) * 1000);
   const rows = `${String(plan.keepRowsDays)} days`;
   legalPage("Privacy notice", [
     section(
@@ -144,7 +142,7 @@ export function privacyPage(operator: Operator): void {
       "What we keep",
       list(
         `About each link to share or ask for files: when it was made and when it ends, its limits, and how many files arrived, their sizes and how often they were downloaded. We keep this until ${rows} after it ends or is deleted.`,
-        `Encrypted files: until their time runs out, at most ${longest} after they arrive or are shared, or until you delete them. Files whose upload was never finished: at most a day. They leave our storage within minutes after that.`,
+        `Encrypted files: until their time runs out, at most ${longest(plan.share.expiresIn)} after you share them or ${longest(plan.expiresIn)} after they arrive in your inbox, or until you delete them. Files whose upload was never finished: at most a day. They leave our storage within minutes after that.`,
         emailsOn &&
           "Your email address, if you ask for an email when files arrive. We use it only for those emails. We delete it when you stop them, and at most a day after the link ends. To limit how many of them one address can be sent in a day, we also keep a coded form of it until the day ends.",
         `Daily counts of links, files, bytes${emailsOn ? ", downloads and emails" : " and downloads"}, to run the service and stop abuse. They hold no IP address, file name or content.`,

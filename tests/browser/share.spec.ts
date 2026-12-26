@@ -10,6 +10,7 @@
 //   nearly right password taken.
 // - "the first page": with / opening Ask; with a headline of its own on /ask. Without /ask at all, the
 //   build stops: the page cannot be drawn. With a tab's click loading its page; with both tabs marked open.
+//   On 2026-12-25, without the 5-day choice; and with its row as wide on a phone as elsewhere.
 // - "a tab keeps": with a form made again each time; with a held key not noticed; with Back changing
 //   nothing; with no entry in the history; with a form still at work after a failure, on each tab; with the
 //   other tab's files still held once the new links are shown.
@@ -22,6 +23,8 @@
 // - "one download": with a used-up file still offered; with names shown as they came; with a number left
 //   said for no limit.
 // - "reporting": with the report page sending the link as typed.
+// - "a large share", on 2026-12-25: with the note never drawn; with it drawn for any share; and with it shown
+//   on a computer too.
 import { readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import {
   expect,
@@ -34,7 +37,10 @@ import {
 import {
   fromBase64url,
   passwordRoot,
+  recipientOf,
   requesterKeys,
+  sealCard,
+  senderKeys,
   toBase64url,
 } from "../../packages/crypto/src/index.ts";
 import {
@@ -348,6 +354,9 @@ test("Share files is the first page and Ask for files has an address of its own;
     "Ask for files",
   ]);
   await expect(page.locator(".drop")).toBeVisible();
+  await expect(
+    page.locator("fieldset", { hasText: "Link works for" }).locator("label"),
+  ).toHaveText(["10 min", "1 hour", "1 day", "3 days", "5 days"]);
   // What is chosen at first (D71).
   for (const [legend, choice] of [
     ["Link works for", "1 day"],
@@ -383,6 +392,18 @@ test("Share files is the first page and Ask for files has an address of its own;
     .getByRole("link", { name: "Almond Transfer Lite, home" })
     .click();
   await expect(linked.locator(".drop")).toBeVisible();
+
+  // The rows of choices fit the smallest phones: the longest one here has five (D80).
+  await linked.setViewportSize({ width: 320, height: 640 });
+  const row = linked
+    .locator("fieldset", { hasText: "Link works for" })
+    .locator(".seg");
+  await expect(row.locator("label")).toHaveCount(5);
+  const { needed, given } = await row.evaluate((seg) => ({
+    needed: seg.scrollWidth,
+    given: seg.clientWidth,
+  }));
+  expect(needed).toBeLessThanOrEqual(given);
 });
 
 test("a tab keeps what is in it while the other is open; Back and Forward open them, and a key held a new page", async ({
@@ -504,7 +525,7 @@ test("Back from the new links opens the tab before them, and a tab chosen while 
   await expect(before.evaluate(() => true)).rejects.toThrow(); // it went with its page
 });
 
-test("the page refuses more than 20 files or 1 GB, and sends nothing", async ({
+test("the page refuses more than 20 files or 3 GB, and sends nothing", async ({
   browser,
 }) => {
   const disk = makeFiles();
@@ -531,10 +552,10 @@ test("the page refuses more than 20 files or 1 GB, and sends nothing", async ({
     await page.goto("/");
     const large = disk.path("large.bin");
     writeFileSync(large, "");
-    truncateSync(large, 1024 ** 3 + 1);
+    truncateSync(large, 3 * 1024 ** 3 + 1);
     await choose(page, { files: [large] });
     await expect(page.getByRole("status")).toHaveText(
-      "That is 1 GB; one link takes up to 1 GB.",
+      "That is 3 GB; one link takes up to 3 GB.",
     );
     await expect(button).toBeDisabled();
     expect(sent.filter((said) => said.includes("/api/"))).toEqual([]);
@@ -774,6 +795,49 @@ test("a file with one download is off once it is used, and a name that turns its
     await opened.goto(free.link);
     await expect(opened.locator(".item-name")).toHaveText("two-m.txt");
     await expect(opened.locator(".item-meta")).not.toContainText("left");
+  } finally {
+    await close();
+    rmSync(disk.root, { recursive: true, force: true });
+  }
+});
+
+test("a large share tells whoever opens it on a phone that a computer works best", async ({
+  playwright,
+  browserName,
+}) => {
+  const disk = makeFiles();
+  const { context, close } = await requesterBrowser(playwright[browserName]);
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await choose(page, { files: [disk.path("two-m.txt")] });
+    const { link, id } = await shared(page);
+    const note = page.getByText("Large download: a computer works best.");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(link);
+    await expect(page.locator(".item-name")).toHaveText("two-m.txt");
+    await expect(note).toHaveCount(0);
+
+    // The same share, its file's card saying 2 GB: the page reads the size there.
+    const keys = requesterKeys(fromBase64url(new URL(link).hash.slice(1)));
+    const card = await sealCard(
+      { name: "film.mov", path: "", type: "", size: 2 * 1024 ** 3 },
+      new Uint8Array(1),
+      senderKeys(keys.linkKey).uploadKey,
+      await recipientOf(keys.identity),
+    );
+    await page.route(`**/api/requests/${id}/list`, async (route) => {
+      const response = await route.fetch();
+      const reply = (await response.json()) as { files: { card: string }[] };
+      for (const file of reply.files) file.card = toBase64url(card);
+      await route.fulfill({ response, json: reply });
+    });
+    await page.reload();
+    await expect(page.locator(".item-meta")).toContainText("2 GB");
+    await expect(note).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(note).toBeHidden();
   } finally {
     await close();
     rmSync(disk.root, { recursive: true, force: true });

@@ -86,8 +86,8 @@
   pass any token: it is private, behind Cloudflare Access (D55; ARCHITECTURE.md, "Hosted infrastructure").
 - **A request serves nothing to the public**: downloads need the requester's capability, so a request link
   cannot hand malware to whoever opens it.
-- **A share link can be posted in public, so sharing has less room than asking** (D71): 1 GB and 20 files,
-  gone in at most 3 days, 5 shares a day from one visitor, the bot check when a share is made, and the
+- **A share link can be posted in public, so sharing has less room than asking** (D71, D80): 3 GB and 20
+  files, gone in at most 5 days, 5 shares a day from one visitor, the bot check when a share is made, and the
   service's limits on new bytes and downloads a day, which cover both. Every share page says that we do
   not know who shared the files and has a report button; a takedown works as for a request; and
   `"share": false` in `PLAN` turns sharing off without a new build. What remains: a share with no limit on

@@ -6,7 +6,7 @@ import { emailsOn } from "./emails.ts";
 import { humanCheckOn } from "./human.ts";
 import { page } from "./layout.ts";
 import { securityUrl, selfHostUrl, sourceUrl } from "./product.ts";
-import { size, timeLeft } from "./words.ts";
+import { longest, size } from "./words.ts";
 
 const plan = defaultPlan;
 const { share } = plan;
@@ -21,7 +21,6 @@ function question(title: string, ...answer: Child[]): HTMLElement {
 }
 
 export function faqPage(): void {
-  const longest = timeLeft(Math.max(...plan.expiresIn) * 1000);
   page({
     title: "Frequently asked questions",
     side: [
@@ -82,11 +81,11 @@ export function faqPage(): void {
       ),
       question(
         "How long are files kept?",
-        `As long as you choose, up to ${longest}. Files you share are deleted when the link ends. In your inbox, the time starts when a file arrives. You can delete files sooner yourself. We only keep them longer when we have to for the police.`,
+        `As long as you choose. Files you share are deleted when the link ends, after ${longest(share.expiresIn)} at most. Files in your inbox are deleted at most ${longest(plan.expiresIn)} after they arrive. You can delete files sooner yourself. We only keep them longer when we have to for the police.`,
       ),
       question(
         "What are the limits?",
-        `You can share up to ${String(share.maxFiles)} files with each link, ${size(share.maxBytes)} in all, and make ${String(plan.sharesPerVisitorPerDay)} of those links a day. You decide how many times each file can be downloaded. When you ask for files, people can send you up to ${String(Math.max(...plan.maxFiles))} files, ${size(Math.max(...plan.maxBytes))} in all, and you can download each one up to ${String(Math.max(...plan.downloadsPerFile))} times. Links work for up to ${longest}.`,
+        `You can share up to ${String(share.maxFiles)} files with each link, ${size(share.maxBytes)} in all, and make ${String(plan.sharesPerVisitorPerDay)} of those links a day. The link works for up to ${longest(share.expiresIn)}, and you decide how many times each file can be downloaded. When you ask for files, people can send you up to ${String(Math.max(...plan.maxFiles))} files, ${size(Math.max(...plan.maxBytes))} in all, and you can download each one up to ${String(Math.max(...plan.downloadsPerFile))} times. That link works for up to ${longest(plan.expiresIn)}.`,
       ),
       question(
         "Do I need an account?",
